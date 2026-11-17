@@ -15,6 +15,7 @@ import com.ichi2.anki.libanki.DeckConfig
 import com.ichi2.anki.preferences.reviewer.ViewerAction
 import com.ichi2.anki.ui.windows.reviewer.autoadvance.QuestionAction
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
@@ -124,6 +125,21 @@ class ReviewerViewModelTest : RobolectricTest() {
                 expectNoEvents()
             }
     }
+
+    @Test
+    fun `showing the answer stops the question audio`() =
+        runTest {
+            addBasicNote()
+            val viewModel = ReviewerViewModel(SavedStateHandle()).also { viewModelStore.put("reviewer", it) }
+            viewModel.onPageFinished(false)
+            advanceUntilIdle()
+            val audio = Job().also { viewModel.cardMediaPlayer.playAvTagsJob = it }
+
+            viewModel.onShowAnswer()
+            advanceUntilIdle()
+
+            assertTrue(audio.isCancelled, "question audio should stop")
+        }
 
     @Test
     fun `answering waits for the custom scheduler of the first card`() =
