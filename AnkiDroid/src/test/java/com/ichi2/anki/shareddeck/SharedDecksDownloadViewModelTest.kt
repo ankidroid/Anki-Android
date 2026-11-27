@@ -135,6 +135,17 @@ class SharedDecksDownloadViewModelTest {
             assertThat(formatDownloadPercent(7f), equalTo("7.0"))
         }
 
+    @Test
+    fun `isWaitingToStart is true when downloading with no bytes received`() {
+        val state =
+            SharedDecksDownloadUiState(
+                phase = DownloadPhase.Downloading,
+                percent = 0f,
+                downloadedBytes = 0,
+            )
+        assertThat(state.isWaitingToStart, equalTo(true))
+    }
+
     private fun withLocale(
         locale: Locale,
         block: () -> Unit,
