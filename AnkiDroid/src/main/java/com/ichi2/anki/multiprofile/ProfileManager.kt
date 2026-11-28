@@ -201,7 +201,7 @@ class ProfileManager private constructor(
     private fun prepareProfile(profileId: ProfileId) {
         val wrapper = ProfileContextWrapper.create(profileContext, profileId, resolveProfileDirectory(profileId).file)
         ensureProfileCollectionPath(wrapper)
-        if (profileId.isDefault() && needsStorageSetupOnStartup(wrapper)) {
+        if (needsStorageSetupOnStartup(wrapper)) {
             Timber.i("Skipping the folder check for $profileId: startup sets up its storage first")
             return
         }
