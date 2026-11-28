@@ -225,8 +225,8 @@ private fun showBottomNavFragment(
     contentWrapper: View,
     fragmentContainer: View,
 ) {
-    contentWrapper.isVisible = false
     deckPicker.floatingActionMenu.hideFloatingActionButton()
+    contentWrapper.isVisible = false
     deckPicker.supportFragmentManager.commit {
         hideBottomNavFragments()
         val existing = deckPicker.supportFragmentManager.findFragmentByTag(tag)

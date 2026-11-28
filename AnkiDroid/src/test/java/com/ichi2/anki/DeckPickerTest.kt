@@ -65,6 +65,7 @@ import com.ichi2.anki.dialogs.DeckPickerConfirmDeleteDeckDialog
 import com.ichi2.anki.dialogs.DeckPickerContextMenu.DeckPickerContextMenuOption
 import com.ichi2.anki.dialogs.DeckPickerContextMenuResult
 import com.ichi2.anki.dialogs.DeckSelectionDialog
+import com.ichi2.anki.dialogs.SchedulerUpgradeDialog
 import com.ichi2.anki.dialogs.SyncErrorDialog
 import com.ichi2.anki.dialogs.setDeckPickerContextMenuResult
 import com.ichi2.anki.dialogs.utils.input
@@ -1047,6 +1048,41 @@ class DeckPickerTest : RobolectricTest() {
 
             assertSame(reminders, sidePanel)
             assertTrue(dialog.isShowing)
+        }
+
+    @Test
+    fun `back exits when deleting the last card hides tablet reminders`() =
+        withReminderPanel {
+            assertEquals(DEFAULT_DECK_ID, getColUnsafe.decks.selected())
+            val pane = assertNotNull(binding.studyoptionsFrame)
+            assertTrue(pane.isShown)
+
+            assertTrue(menu().performIdentifierAction(R.id.action_deck_delete, 0))
+            advanceRobolectricLooperUntil { viewModel.flowOfCollectionHasNoCards.value && !pane.isShown }
+            assertEquals(DEFAULT_DECK_ID, getColUnsafe.decks.selected())
+
+            onBackPressedDispatcher.onBackPressed()
+            advanceRobolectricLooper()
+
+            assertTrue(isFinishing, "Back should exit DeckPicker when reminders are hidden")
+        }
+
+    @Test
+    fun `cancel on the required scheduler upgrade exits with tablet reminders open`() =
+        withReminderPanel { reminders ->
+            col.config.set("schedVer", 1L)
+            col.modSchema(check = false)
+            reloadDecks()
+            advanceRobolectricLooperUntil { supportFragmentManager.findFragmentByTag(SchedulerUpgradeDialog.TAG) != null }
+            val prompt = assertNotNull(supportFragmentManager.findFragmentByTag(SchedulerUpgradeDialog.TAG) as? SchedulerUpgradeDialog)
+            val dialog = prompt.requireDialog() as AlertDialog
+            assertTrue(dialog.isShowing)
+            assertTrue(reminders.requireView().isShown)
+
+            dialog.getButton(AlertDialog.BUTTON_NEGATIVE).performClick()
+            advanceRobolectricLooper()
+
+            assertTrue(isFinishing, "Cancel should exit DeckPicker without upgrading the collection")
         }
 
     @Test

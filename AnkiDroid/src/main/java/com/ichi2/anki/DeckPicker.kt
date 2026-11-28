@@ -659,7 +659,7 @@ open class DeckPicker :
                     showThemedToast(this@DeckPicker, TR.schedulingUpdateDone(), false)
                 }
             } else {
-                onBackPressedDispatcher.onBackPressed()
+                finish()
             }
         }
 
@@ -926,7 +926,14 @@ open class DeckPicker :
 
         fun onStudyOptionsVisibilityChanged(collectionHasNoCards: Boolean) {
             invalidateOptionsMenu()
-            binding.studyoptionsFrame?.isVisible = !collectionHasNoCards
+            val container = binding.studyoptionsFrame ?: return
+            container.isVisible = !collectionHasNoCards
+            val pane = supportFragmentManager.findFragmentById(container.id) as? DeckPickerSidePanel ?: return
+            // A hidden pane must not handle system Back.
+            val primary = pane.takeIf { container.isVisible }
+            if (supportFragmentManager.primaryNavigationFragment != primary) {
+                supportFragmentManager.commitNow { setPrimaryNavigationFragment(primary) }
+            }
         }
 
         fun onDeckListChanged(deckList: FlattenedDeckList) {
@@ -2187,12 +2194,12 @@ open class DeckPicker :
      * @return whether the panel was shown
      */
     private fun tryShowStudyOptionsPanel(): Boolean {
-        val containerId = binding.studyoptionsFragment?.id ?: return false
+        val container = binding.studyoptionsFrame ?: return false
         val pane =
-            supportFragmentManager.findFragmentById(containerId) as? DeckPickerSidePanel ?: DeckPickerSidePanel().also {
+            supportFragmentManager.findFragmentById(container.id) as? DeckPickerSidePanel ?: DeckPickerSidePanel().also {
                 supportFragmentManager.commitNow {
-                    replace(containerId, it)
-                    setPrimaryNavigationFragment(it)
+                    replace(container.id, it)
+                    setPrimaryNavigationFragment(it.takeIf { container.isVisible })
                 }
                 // A restored Add menu may already be open before the pane registers its Back callback.
                 prioritizeOverlayBackCallbacks()

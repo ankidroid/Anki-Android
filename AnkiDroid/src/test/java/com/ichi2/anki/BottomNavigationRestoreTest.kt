@@ -50,6 +50,28 @@ class BottomNavigationRestoreTest : RobolectricTest() {
         }
 
     @Test
+    fun `back returns to Home from More after opening Add`() =
+        withBottomNavigation {
+            val deckPicker = launchOn(NavigationItem.HOME).get()
+            deckPicker.viewModel.awaitStartup()
+            advanceRobolectricLooper()
+            val add = deckPicker.findViewById<View>(R.id.fab_main)
+            assertThat(add.isShown, equalTo(true))
+            add.performClick()
+            assertThat(deckPicker.floatingActionMenu.isFABOpen, equalTo(true))
+
+            deckPicker.bottomNav.findViewById<View>(NavigationItem.MORE.id).performClick()
+            advanceRobolectricLooper()
+            assertShowsTab(deckPicker, NavigationItem.MORE)
+
+            deckPicker.onBackPressedDispatcher.onBackPressed()
+            advanceRobolectricLooper()
+
+            assertThat(deckPicker.bottomNav.selectedItemId, equalTo(NavigationItem.HOME.id))
+            assertThat(deckPicker.floatingActionMenu.isFABOpen, equalTo(false))
+        }
+
+    @Test
     fun `restoring on Home after the browser was opened`() =
         withBottomNavigation {
             val controller = launchOn(NavigationItem.BROWSER)
