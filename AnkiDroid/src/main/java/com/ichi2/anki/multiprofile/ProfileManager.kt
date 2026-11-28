@@ -213,8 +213,11 @@ class ProfileManager private constructor(
         }
     }
 
-    private fun collectionFolderOnStartup(context: Context): File? =
-        context.sharedPrefs().getString(PREF_COLLECTION_PATH, null)?.let(::File)
+    private fun collectionFolderOnStartup(context: Context): File? {
+        context.sharedPrefs().getString(PREF_COLLECTION_PATH, null)?.let { return File(it) }
+        val folder = selectStoragePermissions(context).folderToPersist(context) ?: return null
+        return getDefaultAnkiDroidDirectory(context, folder = folder)
+    }
 
     private fun startupOffersReinstallRecovery(context: Context) =
         SdCard.isMounted && ScopedStorageService.collectionWasMadeInaccessibleAfterUninstall(context)
