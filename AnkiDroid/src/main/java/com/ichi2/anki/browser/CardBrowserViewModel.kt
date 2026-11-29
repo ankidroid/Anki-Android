@@ -43,6 +43,7 @@ import com.ichi2.anki.libanki.Card
 import com.ichi2.anki.libanki.CardId
 import com.ichi2.anki.libanki.CardType
 import com.ichi2.anki.libanki.Collection
+import com.ichi2.anki.libanki.DB
 import com.ichi2.anki.libanki.DeckId
 import com.ichi2.anki.libanki.NoteId
 import com.ichi2.anki.libanki.QueueType
@@ -146,8 +147,12 @@ class CardBrowserViewModel(
 
     private var successfulSearchRequest: SearchRequest? = null
 
-    /** The collection [successfulSearchRequest] ran against; an import or full sync replaces it */
-    private var successfulSearchCollection: Collection? = null
+    /**
+     * The database [successfulSearchRequest] ran against.
+     *
+     * An import replaces the [Collection], but a full sync reopens the same one, so compare its [DB]
+     */
+    private var successfulSearchDb: DB? = null
 
     private class PendingSearchSuccess(
         val request: SearchRequest,
@@ -1521,7 +1526,7 @@ class CardBrowserViewModel(
         val isDuplicateSearch =
             !forceRefresh && cachedRequest != null &&
                 withCol {
-                    this === successfulSearchCollection &&
+                    db === successfulSearchDb &&
                         searchRequest.asSearchString()?.let { it == cachedRequest.asSearchString() } == true
                 } &&
                 successfulSearchRequest === cachedRequest
@@ -1558,7 +1563,7 @@ class CardBrowserViewModel(
         viewModelScope.launch {
             searchJob?.cancel()
             successfulSearchRequest = null
-            successfulSearchCollection = null
+            successfulSearchDb = null
             flowOfSearchFeedback.value = null
             // update the UI while we're searching
             clearCardsList()
@@ -1574,7 +1579,7 @@ class CardBrowserViewModel(
                         }
                     },
                 ) {
-                    val (searchCollection, searchString) = withCol { this to searchRequest.toSearchString().getOrThrow() }
+                    val (searchDb, searchString) = withCol { db to searchRequest.toSearchString().getOrThrow() }
                     flowOfSearchState.emit(SearchState.Searching)
                     val sortOrder = SortType.buildSortOrder()
                     Timber.d("performing search: '%s'; order: %s", searchString, sortOrder)
@@ -1592,7 +1597,7 @@ class CardBrowserViewModel(
                     withContext(Dispatchers.Main) {
                         ensureActive()
                         successfulSearchRequest = searchRequest
-                        successfulSearchCollection = searchCollection
+                        successfulSearchDb = searchDb
                         flowOfSearchState.emit(completed)
                         flowOfSearchFeedback.value = completed.takeUnless { feedbackMode == BrowserSearchFeedbackMode.NONE }
                         if (pendingSearchSuccess === pendingSuccess) {

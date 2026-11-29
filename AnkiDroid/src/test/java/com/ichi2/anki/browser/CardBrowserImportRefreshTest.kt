@@ -6,7 +6,9 @@ import androidx.core.content.edit
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.ichi2.anki.CollectionManager
 import com.ichi2.anki.RobolectricTest
+import com.ichi2.anki.backend.createDatabaseUsingRustBackend
 import com.ichi2.anki.common.storage.CollectionHelper
+import com.ichi2.anki.libanki.importCollectionPackage
 import com.ichi2.anki.model.SelectableDeck
 import com.ichi2.testutils.BackupManagerTestUtilities
 import org.junit.After
@@ -16,6 +18,7 @@ import org.junit.runner.RunWith
 import java.io.File
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 @RunWith(AndroidJUnit4::class)
@@ -49,6 +52,50 @@ class CardBrowserImportRefreshTest : RobolectricTest() {
             searchJob?.join()
 
             assertEquals(listOf(importedCard), cards.toList())
+        }
+
+    /**
+     * Regression test: Browse kept the old rows after a full sync download.
+     *
+     * A full download (`Sync.handleDownload`, `SyncWorker.fullSync`) closes the open collection,
+     * replaces its file and reopens the *same* [com.ichi2.anki.libanki.Collection] instance. Only
+     * its database is new. The browser used to skip a search that matched the previous one on the
+     * same `Collection`, so choosing All decks again kept the rows of the replaced file.
+     *
+     * Correct behavior: a search that runs against the replaced database is never treated as a
+     * duplicate, so the downloaded collection's rows are listed.
+     */
+    @Test
+    fun `All decks lists the cards of a collection reopened after a full download`() =
+        runCardBrowserViewModelTest {
+            // The note exists only in the "downloaded" file: back it up, then delete it locally.
+            val note = addBasicNote()
+            val downloadedCard = CardOrNoteId(note.firstCard().id)
+            val backup = createBackup()
+            col.removeNotes(noteIds = listOf(note.id))
+            // Cache a successful All decks search, which finds no cards in the local collection.
+            setSelectedDeck(SelectableDeck.AllDecks)
+            searchJob?.join()
+
+            // Stand-in for a full download: replace the file under the same Collection instance,
+            // as close(forFullSync = true) / fullUploadOrDownload / reopen() do. The colpkg import is
+            // used because the test can't reach AnkiWeb; close() must fully close the backend
+            // collection so the package can replace its file.
+            val beforeDownload = CollectionManager.withCol { this }
+            CollectionManager.withCol {
+                close()
+                importCollectionPackage(backend, collectionFiles, backup.path)
+                reopen { createDatabaseUsingRustBackend(it) }
+            }
+            // Guards the premise: unlike CollectionManager.importColpkg, the instance is unchanged.
+            assertSame(beforeDownload, CollectionManager.withCol { this })
+
+            // Choosing the same deck submits a search equal to the cached one.
+            setSelectedDeck(SelectableDeck.AllDecks)
+            searchJob?.join()
+
+            // Fails before the fix: the search was skipped as a duplicate, so `cards` stayed empty.
+            assertEquals(listOf(downloadedCard), cards.toList())
         }
 
     private fun createBackup(): File {
