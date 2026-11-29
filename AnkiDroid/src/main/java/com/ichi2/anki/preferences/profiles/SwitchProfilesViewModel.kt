@@ -10,6 +10,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.ichi2.anki.common.android.appContext
 import com.ichi2.anki.ioDispatcher
+import com.ichi2.anki.multiprofile.ProfileId
 import com.ichi2.anki.multiprofile.ProfileManager
 import com.ichi2.anki.multiprofile.ProfileName
 import com.ichi2.anki.multiprofile.ProfileSwitchGuard
@@ -63,6 +64,7 @@ class SwitchProfilesViewModel(
 
     /** Called when the user confirms a valid name in the add-profile dialog. */
     fun addProfile(name: ProfileName) {
+        if (isNameTakenElsewhere(name)) return
         isAddProfileDialogVisible.value = false
         Timber.i("Add profile confirmed (%d chars)", name.value.length)
         profileManager.createNewProfile(name)
@@ -79,6 +81,7 @@ class SwitchProfilesViewModel(
 
     fun renameProfile(name: ProfileName) {
         val profile = profileBeingRenamed.value ?: return
+        if (isNameTakenElsewhere(name, ignoring = profile.id)) return
         profileBeingRenamed.value = null
         Timber.i("Rename profile confirmed: %s", profile.id)
         profileManager.renameProfile(profile.id, name)
@@ -140,6 +143,21 @@ class SwitchProfilesViewModel(
     fun deleteProfile(profile: ProfileItem) {
         Timber.i("Delete profile requested: %s", profile.id)
         // TODO: implement profile deletion via ProfileManager
+    }
+
+    /**
+     * Whether another screen took [name] after this screen's list was loaded, so the dialog
+     * accepted it. The list is then reloaded and the dialog kept open, where it shows the name
+     * as taken.
+     */
+    private fun isNameTakenElsewhere(
+        name: ProfileName,
+        ignoring: ProfileId? = null,
+    ): Boolean {
+        if (!profileManager.isNameTaken(name, ignoring)) return false
+        Timber.i("Profile name was taken after the dialog opened")
+        refresh()
+        return true
     }
 
     /** Reloads the list from the registry. */
