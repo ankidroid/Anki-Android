@@ -1065,6 +1065,13 @@ class CardBrowserFragment :
         super.onStart()
         // Search update flows can be missed while the note editor is open.
         cardsAdapter.refreshRows()
+        activityViewModel.refreshIfCollectionReplaced()
+    }
+
+    override fun onHiddenChanged(hidden: Boolean) {
+        super.onHiddenChanged(hidden)
+        // The home screen's Browse tab is hidden, not stopped, while a collection is imported.
+        if (!hidden) activityViewModel.refreshIfCollectionReplaced()
     }
 
     override fun onDestroyView() {

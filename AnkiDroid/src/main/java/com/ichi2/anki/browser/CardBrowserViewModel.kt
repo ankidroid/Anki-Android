@@ -1645,6 +1645,18 @@ class CardBrowserViewModel(
 
     private fun refreshSearch() = launchSearchForCards()
 
+    /**
+     * Searches again if the collection was replaced since the last search, for example by an
+     * import or full sync while the browser was hidden. The rows shown are from the old collection.
+     */
+    fun refreshIfCollectionReplaced() =
+        viewModelScope.launch {
+            val searchDb = successfulSearchDb ?: return@launch
+            if (withCol { db } === searchDb || successfulSearchDb !== searchDb) return@launch
+            Timber.i("collection replaced: refreshing search")
+            refreshSearch()
+        }
+
     /** Refreshes edits which use the result count as their feedback. */
     private fun refreshAfterEdit(changes: OpChanges) {
         if (changes.browserSidebar || changes.browserTable || changes.noteText || changes.card) {
