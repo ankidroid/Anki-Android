@@ -5,9 +5,12 @@ package com.ichi2.anki
 
 import androidx.annotation.VisibleForTesting
 import androidx.lifecycle.ViewModel
+import anki.notetypes.StockNotetype
+import anki.notetypes.notetypeId
 import com.ichi2.anki.CollectionManager.TR
 import com.ichi2.anki.CollectionManager.withCol
 import com.ichi2.anki.common.utils.annotation.KotlinCleanup
+import com.ichi2.anki.common.utils.ext.contentEquals
 import com.ichi2.anki.exception.ReportableException
 import com.ichi2.anki.libanki.CardOrdinal
 import com.ichi2.anki.libanki.CardTemplate
@@ -15,6 +18,7 @@ import com.ichi2.anki.libanki.CardTemplates
 import com.ichi2.anki.libanki.NotetypeJson
 import com.ichi2.anki.libanki.Notetypes
 import com.ichi2.anki.libanki.utils.append
+import com.ichi2.anki.observability.undoableOp
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -34,18 +38,56 @@ class CardTemplateEditorViewModel : ViewModel() {
      */
     var tempNoteType: CardTemplateNotetype? = null
 
+    /** The note type as saved in the collection, which [hasChanges] compares against. Not modified */
+    private var savedNotetype: NotetypeJson? = null
+
     /**
      * Starts editing the note type, keeping any edits already in progress.
      *
-     * @param loadNotetype loads the note type from the collection, if there are no edits in progress
+     * @param loadNotetype loads the note type from the collection. Called unless it was already loaded
      * @return the note type being edited
      */
     fun loadNotetype(loadNotetype: () -> NotetypeJson): CardTemplateNotetype {
-        val notetype = tempNoteType ?: CardTemplateNotetype(loadNotetype().deepClone()).also { tempNoteType = it }
+        val saved = savedNotetype ?: loadNotetype().also { savedNotetype = it }
+        val notetype = tempNoteType ?: CardTemplateNotetype(saved.deepClone()).also { tempNoteType = it }
         if (_state.value !is CardTemplateEditorState.Loaded) {
             onLoadComplete()
         }
         return notetype
+    }
+
+    /** Whether the note type has unsaved changes. */
+    fun hasChanges(): Boolean {
+        val edited = tempNoteType ?: return false
+        // edits restored after process death, before the collection is loaded
+        val saved = savedNotetype ?: return true
+        return !edited.notetype.jsonObject.contentEquals(saved.jsonObject)
+    }
+
+    /** Saves the changes to the collection in a single undoable operation, then finishes. */
+    suspend fun saveChanges() {
+        requireNotetype().saveToDatabase()
+        tempNoteType = null
+        onFinish()
+    }
+
+    /**
+     * Replaces the saved note type with its stock version, discarding the unsaved changes, then finishes.
+     *
+     * @param kind the stock note type to restore to, or null to use the one the note type was created from
+     */
+    suspend fun restoreNotetypeToStock(kind: StockNotetype.Kind? = null) {
+        val nid = notetypeId { ntid = requireNotetype().noteTypeId }
+        undoableOp { notetypes.restoreNotetypeToStock(nid, kind) }
+        tempNoteType = null
+        onFinish()
+    }
+
+    /** Discards the unsaved changes, then finishes. */
+    fun discardChanges() {
+        CardTemplateNotetype.clearTempNoteTypeFiles()
+        tempNoteType = null
+        onFinish()
     }
 
     /**

@@ -8,10 +8,12 @@ import com.ichi2.anki.CollectionManager.TR
 import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotSame
 import kotlin.test.assertNull
 import kotlin.test.assertSame
+import kotlin.test.assertTrue
 
 @RunWith(AndroidJUnit4::class)
 class CardTemplateEditorViewModelTest : RobolectricTest() {
@@ -143,5 +145,102 @@ class CardTemplateEditorViewModelTest : RobolectricTest() {
         viewModel.updateTemplateContent(ord = 1, view = EditorViewType.STYLING, content = ".card { color: red; }")
 
         assertEquals(".card { color: red; }", edited.css)
+    }
+
+    @Test
+    fun `changes are detected against the loaded note type`() {
+        val viewModel = CardTemplateEditorViewModel()
+        assertFalse(viewModel.hasChanges(), "nothing is loaded")
+        val original = col.notetypes.basic
+        viewModel.loadNotetype { original }
+        assertFalse(viewModel.hasChanges(), "the note type was just loaded")
+
+        viewModel.updateTemplateContent(ord = 0, view = EditorViewType.FRONT, content = "edited")
+        assertTrue(viewModel.hasChanges(), "the front was edited")
+
+        viewModel.updateTemplateContent(ord = 0, view = EditorViewType.FRONT, content = original.templates[0].qfmt)
+        assertFalse(viewModel.hasChanges(), "the edit was reverted")
+    }
+
+    @Test
+    fun `restored edits count as changes until the note type is loaded`() {
+        val viewModel = CardTemplateEditorViewModel()
+        viewModel.tempNoteType = CardTemplateNotetype(col.notetypes.basic.deepClone())
+        assertTrue(viewModel.hasChanges(), "the restored edits can't be compared yet")
+
+        viewModel.loadNotetype { col.notetypes.basic }
+        assertFalse(viewModel.hasChanges(), "the restored note type is unchanged")
+    }
+
+    @Test
+    fun `saving stores the changes and finishes`() =
+        runTest {
+            val viewModel = CardTemplateEditorViewModel()
+            val noteTypeId = col.notetypes.basic.id
+            viewModel.loadNotetype { col.notetypes.get(noteTypeId)!! }
+            viewModel.updateTemplateContent(ord = 0, view = EditorViewType.FRONT, content = "{{Front}} saved")
+
+            viewModel.saveChanges()
+
+            assertEquals(
+                "{{Front}} saved",
+                col.notetypes
+                    .get(noteTypeId)!!
+                    .templates[0]
+                    .qfmt,
+            )
+            assertNull(viewModel.tempNoteType)
+            assertEquals(CardTemplateEditorState.Finished, viewModel.state.value)
+        }
+
+    @Test
+    fun `restoring to the stock note type replaces the saved note type and finishes`() =
+        runTest {
+            val noteTypeId = col.notetypes.basic.id
+            val stockFront =
+                col.notetypes.basic.templates[0]
+                    .qfmt
+            col.notetypes.basic
+                .apply { templates[0].qfmt = "{{Front}} customized" }
+                .also { col.notetypes.updateDict(it) }
+            val viewModel = CardTemplateEditorViewModel()
+            viewModel.loadNotetype { col.notetypes.get(noteTypeId)!! }
+            viewModel.updateTemplateContent(ord = 0, view = EditorViewType.FRONT, content = "{{Front}} unsaved")
+
+            viewModel.restoreNotetypeToStock()
+
+            assertEquals(
+                stockFront,
+                col.notetypes
+                    .get(noteTypeId)!!
+                    .templates[0]
+                    .qfmt,
+            )
+            assertNull(viewModel.tempNoteType, "the unsaved changes are discarded")
+            assertEquals(CardTemplateEditorState.Finished, viewModel.state.value)
+        }
+
+    @Test
+    fun `discarding keeps the collection unchanged and finishes`() {
+        val viewModel = CardTemplateEditorViewModel()
+        val noteTypeId = col.notetypes.basic.id
+        val originalFront =
+            col.notetypes.basic.templates[0]
+                .qfmt
+        viewModel.loadNotetype { col.notetypes.get(noteTypeId)!! }
+        viewModel.updateTemplateContent(ord = 0, view = EditorViewType.FRONT, content = "discarded")
+
+        viewModel.discardChanges()
+
+        assertEquals(
+            originalFront,
+            col.notetypes
+                .get(noteTypeId)!!
+                .templates[0]
+                .qfmt,
+        )
+        assertNull(viewModel.tempNoteType)
+        assertFalse(viewModel.hasChanges())
+        assertEquals(CardTemplateEditorState.Finished, viewModel.state.value)
     }
 }

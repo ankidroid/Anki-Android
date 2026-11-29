@@ -54,7 +54,6 @@ import androidx.viewpager2.adapter.FragmentStateAdapter
 import androidx.viewpager2.widget.ViewPager2
 import anki.notetypes.StockNotetype
 import anki.notetypes.StockNotetype.OriginalStockKind.ORIGINAL_STOCK_KIND_UNKNOWN_VALUE
-import anki.notetypes.notetypeId
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.snackbar.Snackbar
 import com.google.android.material.tabs.TabLayout
@@ -74,7 +73,6 @@ import com.ichi2.anki.common.utils.android.getColorFromAttr
 import com.ichi2.anki.common.utils.android.showThemedToast
 import com.ichi2.anki.common.utils.annotation.KotlinCleanup
 import com.ichi2.anki.common.utils.dp
-import com.ichi2.anki.common.utils.ext.contentEquals
 import com.ichi2.anki.compat.CompatHelper.Companion.getSerializableCompat
 import com.ichi2.anki.databinding.ActivityCardTemplateEditorBinding
 import com.ichi2.anki.databinding.FragmentCardTemplateEditorTemplateBinding
@@ -102,7 +100,6 @@ import com.ichi2.anki.model.SelectableDeck
 import com.ichi2.anki.notetype.CardTypeName
 import com.ichi2.anki.notetype.RenameCardTypeDialog
 import com.ichi2.anki.notetype.RepositionCardTemplateDialog
-import com.ichi2.anki.observability.undoableOp
 import com.ichi2.anki.previewer.TemplatePreviewerArguments
 import com.ichi2.anki.previewer.TemplatePreviewerFragment
 import com.ichi2.anki.previewer.TemplatePreviewerPage
@@ -121,6 +118,7 @@ import com.ichi2.utils.copyToClipboard
 import com.ichi2.utils.listItems
 import com.ichi2.utils.show
 import dev.androidbroadcast.vbpd.viewBinding
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import net.ankiweb.rsdroid.Translations
 import net.ankiweb.rsdroid.exceptions.BackendTemplateException
@@ -309,6 +307,12 @@ open class CardTemplateEditor : AnkiActivity(R.layout.activity_card_template_edi
     }
 
     private fun setupStateCollection() {
+        // Not only while STARTED: a save can complete after the user has left the app, and
+        // must still close the editor
+        lifecycleScope.launch {
+            viewModel.state.first { it is CardTemplateEditorState.Finished }
+            finish()
+        }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.state.collect { state ->
@@ -346,7 +350,7 @@ open class CardTemplateEditor : AnkiActivity(R.layout.activity_card_template_edi
                             }
                         }
                         is CardTemplateEditorState.Finished -> {
-                            finish()
+                            // handled above, whether or not the editor is started
                         }
                     }
                 }
@@ -468,13 +472,7 @@ open class CardTemplateEditor : AnkiActivity(R.layout.activity_card_template_edi
         updateDiscardChangesCallback()
     }
 
-    fun noteTypeHasChanged(): Boolean {
-        // insets and 'Up' can both arrive before the note type is loaded: answer them without
-        // opening the collection
-        val tempNoteType = tempNoteType ?: return false
-        val oldNoteType = getColUnsafe.notetypes.get(noteTypeId) ?: return true
-        return !tempNoteType.notetype.jsonObject.contentEquals(oldNoteType.jsonObject)
-    }
+    fun noteTypeHasChanged(): Boolean = viewModel.hasChanges()
 
     /**
      * Whether a software keyboard is open, which 'back' dismisses.
@@ -498,10 +496,7 @@ open class CardTemplateEditor : AnkiActivity(R.layout.activity_card_template_edi
     private fun showDiscardChangesDialog() =
         DiscardChangesDialog.showDialog(this) {
             Timber.i("TemplateEditor:: OK button pressed to confirm discard changes")
-            // Clear the edited note type from any cache files, and clear it from this objects memory to discard changes
-            CardTemplateNotetype.clearTempNoteTypeFiles()
-            tempNoteType = null
-            finish()
+            viewModel.discardChanges()
         }
 
     /** When a deck is selected via Deck Override  */
@@ -1170,10 +1165,10 @@ open class CardTemplateEditor : AnkiActivity(R.layout.activity_card_template_edi
                 }
                 launchCatchingTask(resources.getString(CommonString.card_template_editor_save_error)) {
                     try {
+                        // on success, the ViewModel finishes the editor
                         requireActivity().withProgress(resources.getString(CommonString.saving_model)) {
-                            templateEditor.tempNoteType!!.saveToDatabase()
+                            viewModel.saveChanges()
                         }
-                        onModelSaved()
                     } catch (e: Exception) {
                         Timber.e(e, "CardTemplateEditor:: saveNoteType() failed")
 
@@ -1232,9 +1227,7 @@ open class CardTemplateEditor : AnkiActivity(R.layout.activity_card_template_edi
 
         @NeedsTest("Notetype is restored to stock kind")
         private suspend fun restoreNotetypeToStock(kind: StockNotetype.Kind? = null) {
-            val nid = notetypeId { ntid = tempModel.noteTypeId }
-            undoableOp { notetypes.restoreNotetypeToStock(nid, kind) }
-            onModelSaved()
+            viewModel.restoreNotetypeToStock(kind)
             showThemedToast(
                 requireContext(),
                 TR.cardTemplatesRestoredToDefault(),
@@ -1371,16 +1364,6 @@ open class CardTemplateEditor : AnkiActivity(R.layout.activity_card_template_edi
                     TruncatedString.from(template.toMarkdown(ctx)),
                 )
             }
-        }
-
-        private fun onModelSaved() {
-            Timber.d("saveModelAndExitHandler::postExecute called")
-            val button = templateEditor.findViewById<View>(R.id.action_confirm)
-            if (button != null) {
-                button.isEnabled = true
-            }
-            templateEditor.tempNoteType = null
-            templateEditor.finish()
         }
 
         fun getNote(col: Collection): Note? {
