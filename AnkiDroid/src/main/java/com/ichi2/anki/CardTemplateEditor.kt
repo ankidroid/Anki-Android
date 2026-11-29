@@ -44,6 +44,7 @@ import androidx.core.view.updatePadding
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentActivity
 import androidx.fragment.app.FragmentContainerView
+import androidx.fragment.app.activityViewModels
 import androidx.fragment.app.commitNow
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -725,14 +726,16 @@ open class CardTemplateEditor : AnkiActivity(R.layout.activity_card_template_edi
 
         var currentEditorViewId = 0
 
-        private val currentEditTab: EditTab?
+        private val currentEditTab: EditorViewType?
             get() =
                 when (currentEditorViewId) {
-                    R.id.front_edit -> EditTab.FRONT
-                    R.id.back_edit -> EditTab.BACK
-                    R.id.styling_edit -> EditTab.STYLING
+                    R.id.front_edit -> EditorViewType.FRONT
+                    R.id.back_edit -> EditorViewType.BACK
+                    R.id.styling_edit -> EditorViewType.STYLING
                     else -> null
                 }
+
+        private val viewModel by activityViewModels<CardTemplateEditorViewModel>()
 
         private lateinit var templateEditor: CardTemplateEditor
         lateinit var tempModel: CardTemplateNotetype
@@ -847,13 +850,11 @@ open class CardTemplateEditor : AnkiActivity(R.layout.activity_card_template_edi
                     override fun afterTextChanged(arg0: Editable) {
                         refreshFragmentRunnable?.let { refreshFragmentHandler.removeCallbacks(it) }
 
-                        when (currentEditTab) {
-                            EditTab.STYLING -> tempModel.css = binding.editText.text.toString()
-                            EditTab.BACK -> template.afmt = binding.editText.text.toString()
-                            EditTab.FRONT -> template.qfmt = binding.editText.text.toString()
-                            else -> template.qfmt = binding.editText.text.toString()
-                        }
-                        templateEditor.tempNoteType!!.updateTemplate(cardIndex, template)
+                        viewModel.updateTemplateContent(
+                            ord = cardIndex,
+                            view = currentEditTab ?: EditorViewType.FRONT,
+                            content = binding.editText.text.toString(),
+                        )
                         val updateRunnable =
                             Runnable {
                                 templateEditor.loadTemplatePreviewerFragmentIfFragmented()
@@ -978,8 +979,8 @@ open class CardTemplateEditor : AnkiActivity(R.layout.activity_card_template_edi
 
                 val side =
                     when (currentEditTab) {
-                        EditTab.FRONT -> SingleCardSide.FRONT
-                        EditTab.BACK -> SingleCardSide.BACK
+                        EditorViewType.FRONT -> SingleCardSide.FRONT
+                        EditorViewType.BACK -> SingleCardSide.BACK
                         else -> SingleCardSide.FRONT
                     }
 
@@ -1773,12 +1774,6 @@ open class CardTemplateEditor : AnkiActivity(R.layout.activity_card_template_edi
                 return f
             }
         }
-    }
-
-    enum class EditTab {
-        FRONT,
-        BACK,
-        STYLING,
     }
 
     companion object {

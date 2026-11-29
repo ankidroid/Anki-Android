@@ -41,6 +41,23 @@ class CardTemplateEditorViewModel : ViewModel() {
     }
 
     /**
+     * Updates the front or back template of the card type at [ord], or the note type's styling,
+     * which all card types share.
+     */
+    fun updateTemplateContent(
+        ord: CardOrdinal,
+        view: EditorViewType,
+        content: String,
+    ) {
+        val notetype = checkNotNull(tempNoteType) { "updateTemplateContent: the note type is not loaded" }
+        when (view) {
+            EditorViewType.FRONT -> notetype.getTemplate(ord).qfmt = content
+            EditorViewType.BACK -> notetype.getTemplate(ord).afmt = content
+            EditorViewType.STYLING -> notetype.css = content
+        }
+    }
+
+    /**
      * Transitions to the Loaded state.
      * Called internally after data is successfully loaded.
      */

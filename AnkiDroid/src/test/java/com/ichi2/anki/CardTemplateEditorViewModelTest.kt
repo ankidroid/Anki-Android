@@ -38,4 +38,35 @@ class CardTemplateEditorViewModelTest : RobolectricTest() {
         val state = assertIs<CardTemplateEditorState.Loaded>(viewModel.state.value)
         assertEquals(1, state.currentTemplateOrd, "reloading should keep the editor state")
     }
+
+    @Test
+    fun `template edits change only the edited card type`() {
+        val viewModel = CardTemplateEditorViewModel()
+        val original = col.notetypes.basicAndReversed
+        val edited = viewModel.loadNotetype { original }.notetype
+
+        viewModel.updateTemplateContent(ord = 1, view = EditorViewType.FRONT, content = "new front")
+        viewModel.updateTemplateContent(ord = 1, view = EditorViewType.BACK, content = "new back")
+
+        assertEquals("new front", edited.templates[1].qfmt)
+        assertEquals("new back", edited.templates[1].afmt)
+        assertEquals(original.templates[0].qfmt, edited.templates[0].qfmt, "other card types are unchanged")
+        assertEquals(original.templates[0].afmt, edited.templates[0].afmt, "other card types are unchanged")
+        assertEquals(
+            original.templates[1].qfmt,
+            col.notetypes.basicAndReversed.templates[1]
+                .qfmt,
+            "the edit is unsaved",
+        )
+    }
+
+    @Test
+    fun `styling edits change the note type`() {
+        val viewModel = CardTemplateEditorViewModel()
+        val edited = viewModel.loadNotetype { col.notetypes.basicAndReversed }
+
+        viewModel.updateTemplateContent(ord = 1, view = EditorViewType.STYLING, content = ".card { color: red; }")
+
+        assertEquals(".card { color: red; }", edited.css)
+    }
 }

@@ -1407,6 +1407,29 @@ class CardTemplateEditorTest : RobolectricTest() {
     }
 
     @Test
+    fun `typing edits the selected card type and view`() {
+        val original = col.notetypes.basicAndReversed
+        withCardTemplateEditor(original) {
+            selectTab(1)
+            advanceRobolectricLooper()
+
+            // the second card type's page: `editText` finds the first page
+            val page = currentFragment!!.binding
+            page.bottomNavigation.selectedItemId = R.id.back_edit
+            page.editText.setText("edited back")
+            page.bottomNavigation.selectedItemId = R.id.styling_edit
+            page.editText.setText("edited styling")
+
+            val edited = tempNoteType!!.notetype
+            assertEquals("The second card type's back", "edited back", edited.templates[1].afmt)
+            assertEquals("The second card type's front", original.templates[1].qfmt, edited.templates[1].qfmt)
+            assertEquals("The first card type's back", original.templates[0].afmt, edited.templates[0].afmt)
+            assertEquals("The styling", "edited styling", edited.css)
+            assertTrue("The edits are unsaved", noteTypeHasChanged())
+        }
+    }
+
+    @Test
     fun `the ViewModel keeps the edited note type across recreation`() {
         val intent = CardEditor(ntid = col.notetypes.basic.id).toIntent(targetContext)
         val controller = startActivityControllerNormallyOpenCollectionWithIntent(CardTemplateEditor::class.java, intent)
