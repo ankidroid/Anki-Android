@@ -234,6 +234,36 @@ class CardBrowserImportRefreshTest : RobolectricTest() {
             browser.assertListsRenderedRow(CardOrNoteId(imported.firstCard().id))
         }
 
+    /**
+     * Regression test: restoring a backup while the Browse tab is on screen (Ctrl+B from the deck
+     * picker opens the restore dialog over it) kept the old collection's rows.
+     *
+     * The tab is neither hidden nor stopped, so no fragment callback fires; only
+     * [com.ichi2.anki.DeckPicker.onImportColpkg] runs once the import completes.
+     *
+     * Correct behavior: completing the import refreshes the Browse tab.
+     */
+    @Test
+    fun `restoring a backup while Browse is shown lists the imported rows`() =
+        withBottomNavigation {
+            val imported = addBasicNote()
+            val backup = createBackup()
+            addBasicNote()
+            // Both tests start from two listed rows; launchOn waits for them.
+            val deckPicker = launchOn(NavigationItem.BROWSER)
+            val browser = deckPicker.browserViewModel()
+            assertEquals(2, browser.cards.size)
+
+            // What DeckPicker.importColpkg does, without the progress dialog: import, then notify.
+            runBlocking { CollectionManager.importColpkg(backup.path) }
+            deckPicker.onImportColpkg(backup.path)
+            advanceRobolectricLooper()
+            browser.awaitRows(1)
+
+            // Fails before the fix: no search ran, so the two old rows were kept.
+            browser.assertListsRenderedRow(CardOrNoteId(imported.firstCard().id))
+        }
+
     private fun withBottomNavigation(test: () -> Unit) =
         withPref(Prefs::devBottomNavEnabled, true) {
             setIntroductionSlidesShown(true)
