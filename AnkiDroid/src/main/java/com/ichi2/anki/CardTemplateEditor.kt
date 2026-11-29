@@ -59,6 +59,8 @@ import com.google.android.material.card.MaterialCardView
 import com.google.android.material.snackbar.Snackbar
 import com.google.android.material.tabs.TabLayout
 import com.google.android.material.tabs.TabLayoutMediator
+import com.ichi2.anki.CardTemplateEditorViewModel.DeletionCheck
+import com.ichi2.anki.CardTemplateEditorViewModel.PendingAddition
 import com.ichi2.anki.CollectionManager.TR
 import com.ichi2.anki.CollectionManager.withCol
 import com.ichi2.anki.android.input.ShortcutGroup
@@ -85,20 +87,17 @@ import com.ichi2.anki.dialogs.InsertFieldMetadata
 import com.ichi2.anki.dialogs.registerDeckSelectedHandler
 import com.ichi2.anki.dialogs.startDeckSelection
 import com.ichi2.anki.libanki.CardOrdinal
-import com.ichi2.anki.libanki.CardTemplates
 import com.ichi2.anki.libanki.Collection
 import com.ichi2.anki.libanki.Note
 import com.ichi2.anki.libanki.NoteId
 import com.ichi2.anki.libanki.NoteTypeId
 import com.ichi2.anki.libanki.NotetypeJson
-import com.ichi2.anki.libanki.Notetypes
 import com.ichi2.anki.libanki.Notetypes.Companion.NOT_FOUND_NOTE_TYPE
 import com.ichi2.anki.libanki.backend.BackendUtils
 import com.ichi2.anki.libanki.backend.model.toBackendNote
 import com.ichi2.anki.libanki.exception.ConfirmModSchemaException
 import com.ichi2.anki.libanki.getStockNotetype
 import com.ichi2.anki.libanki.getStockNotetypeKinds
-import com.ichi2.anki.libanki.utils.append
 import com.ichi2.anki.model.SelectableDeck
 import com.ichi2.anki.notetype.CardTypeName
 import com.ichi2.anki.notetype.RenameCardTypeDialog
@@ -125,12 +124,10 @@ import dev.androidbroadcast.vbpd.viewBinding
 import kotlinx.coroutines.launch
 import net.ankiweb.rsdroid.Translations
 import net.ankiweb.rsdroid.exceptions.BackendTemplateException
-import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 import timber.log.Timber
 import java.util.concurrent.TimeoutException
-import java.util.regex.Pattern
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.time.Duration
@@ -629,7 +626,7 @@ open class CardTemplateEditor : AnkiActivity(R.layout.activity_card_template_edi
         positions.add(to, positions.removeAt(from))
         tabToCursorPositions = reorderTabState(tabToCursorPositions, positions)
         tabToViewId = reorderTabState(tabToViewId, positions)
-        tempNoteType!!.repositionTemplate(from, to)
+        viewModel.repositionTemplate(from, to)
 
         val pager = mainBinding.cardTemplateEditorPager
         (pager.adapter as TemplatePagerAdapter).ordinalShift()
@@ -1119,29 +1116,13 @@ open class CardTemplateEditor : AnkiActivity(R.layout.activity_card_template_edi
 
         fun deleteCardTemplate() {
             templateEditor.lifecycleScope.launch {
-                val tempModel = templateEditor.tempNoteType
                 val ordinal = templateEditor.ord
-                val template = tempModel!!.getTemplate(ordinal)
-                // Don't do anything if only one template
-                if (tempModel.templateCount < 2) {
-                    templateEditor.showSimpleMessageDialog(resources.getString(CommonString.card_template_editor_cant_delete))
-                    return@launch
+                when (val check = viewModel.checkDeletion(ordinal)) {
+                    DeletionCheck.LastCardType ->
+                        templateEditor.showSimpleMessageDialog(resources.getString(CommonString.card_template_editor_cant_delete))
+                    DeletionCheck.WouldOrphanNotes -> showOrphanNoteDialog()
+                    is DeletionCheck.Allowed -> confirmDeleteCards(ordinal, check.template, check.affectedCards)
                 }
-
-                if (deletionWouldOrphanNote(tempModel, ordinal)) {
-                    showOrphanNoteDialog()
-                    return@launch
-                }
-
-                // Show confirmation dialog
-                val numAffectedCards =
-                    if (!CardTemplateNotetype.isOrdinalPendingAdd(tempModel, ordinal)) {
-                        Timber.d("Ordinal is not a pending add, so we'll get the current card count for confirmation")
-                        withCol { notetypes.tmplUseCount(tempModel.notetype, tempModel.getOriginalOrdinal(ordinal)!!) }
-                    } else {
-                        0
-                    }
-                confirmDeleteCards(template, tempModel.notetype, numAffectedCards)
             }
         }
 
@@ -1170,12 +1151,10 @@ open class CardTemplateEditor : AnkiActivity(R.layout.activity_card_template_edi
                 Timber.w("addCardTemplate attempted on cloze note type")
                 return
             }
-            val noteType = templateEditor.tempNoteType!!.notetype
-            val newTemplate = buildNewTemplate(noteType)
             launchCatchingTask {
                 // Show confirmation dialog
-                val numAffectedCards = withProgress { withCol { countCardsCreatedBy(noteType, newTemplate) } }
-                confirmAddCards(noteType, newTemplate, numAffectedCards)
+                val addition = withProgress { viewModel.prepareNewTemplate(basedOn = cardIndex) }
+                confirmAddCards(addition)
             }
         }
 
@@ -1476,29 +1455,6 @@ open class CardTemplateEditor : AnkiActivity(R.layout.activity_card_template_edi
             return requireArguments().getInt(ARG_CARD_INDEX)
         }
 
-        private suspend fun deletionWouldOrphanNote(
-            tempModel: CardTemplateNotetype?,
-            position: Int,
-        ): Boolean {
-            // For existing templates, make sure we won't leave orphaned notes if we delete the template
-            //
-            // Note: we are in-memory, so the database is unaware of previous but unsaved deletes.
-            // If we were deleting a template we just added, we don't care. If not, then for every
-            // template delete queued up, we check the database to see if this delete in combo with any other
-            // pending deletes could orphan cards
-            if (!CardTemplateNotetype.isOrdinalPendingAdd(tempModel!!, position)) {
-                val currentDeletes = tempModel.getDeleteDbOrds(position)
-                val cardIds = withCol { notetypes.getCardIdsForNoteType(tempModel.noteTypeId, currentDeletes) }
-                if (cardIds == null) {
-                    // It is possible but unlikely that a user has an in-memory template addition that would
-                    // generate cards making the deletion safe, but we don't handle that. All users who do
-                    // not already have cards generated making it safe will see this error message:
-                    return true
-                }
-            }
-            return false
-        }
-
         private var onCardBrowserAppearanceActivityResult =
             registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result: ActivityResult ->
                 if (result.resultCode != RESULT_OK) {
@@ -1537,13 +1493,13 @@ open class CardTemplateEditor : AnkiActivity(R.layout.activity_card_template_edi
         /**
          * Confirm if the user wants to delete all the cards associated with current template
          *
+         * @param ord position of the template to remove
          * @param tmpl template to remove
-         * @param notetype note type to remove template from, modified in place by reference
          * @param numAffectedCards number of cards which will be affected
          */
         private fun confirmDeleteCards(
+            ord: CardOrdinal,
             tmpl: BackendCardTemplate,
-            notetype: NotetypeJson,
             numAffectedCards: Int,
         ) {
             val d = ConfirmationDialog()
@@ -1562,7 +1518,7 @@ open class CardTemplateEditor : AnkiActivity(R.layout.activity_card_template_edi
                 positiveButtonText = getString(CommonString.dialog_positive_delete),
             )
 
-            val deleteCard = Runnable { deleteTemplate(tmpl, notetype) }
+            val deleteCard = Runnable { deleteTemplate(ord) }
             val confirm = Runnable { executeWithSyncCheck(deleteCard) }
             d.setConfirm(confirm)
             templateEditor.showDialogFragment(d)
@@ -1570,14 +1526,10 @@ open class CardTemplateEditor : AnkiActivity(R.layout.activity_card_template_edi
 
         /**
          * Confirm if the user wants to add new card template
-         * @param notetype note type to add new template and modified in place by reference
-         * @param numAffectedCards number of cards which will be affected
+         * @param addition the card type to add, and the number of cards it would create
          */
-        private fun confirmAddCards(
-            notetype: NotetypeJson,
-            newTemplate: BackendCardTemplate,
-            numAffectedCards: Int,
-        ) {
+        private fun confirmAddCards(addition: PendingAddition) {
+            val numAffectedCards = addition.affectedCards
             val d = ConfirmationDialog()
             val msg =
                 String.format(
@@ -1593,7 +1545,7 @@ open class CardTemplateEditor : AnkiActivity(R.layout.activity_card_template_edi
                 positiveButtonText = getString(CommonString.menu_add),
             )
 
-            val addCard = Runnable { addNewTemplate(notetype, newTemplate) }
+            val addCard = Runnable { addNewTemplate(addition.template) }
             val confirm = Runnable { executeWithSyncCheck(addCard) }
             d.setConfirm(confirm)
             templateEditor.showDialogFragment(d)
@@ -1635,109 +1587,27 @@ open class CardTemplateEditor : AnkiActivity(R.layout.activity_card_template_edi
             }
         }
 
-        /**
-         * @param tmpl template to remove
-         * @param notetype note type to remove from, updated in place by reference
-         */
-        private fun deleteTemplate(
-            tmpl: BackendCardTemplate,
-            notetype: NotetypeJson,
-        ) {
-            val oldTemplates = notetype.templates
-            val newTemplates = CardTemplates(JSONArray())
-            for (possibleMatch in oldTemplates) {
-                if (possibleMatch.ord != tmpl.ord) {
-                    newTemplates.append(possibleMatch)
-                } else {
-                    Timber.d("deleteTemplate() found match - removing template with ord %s", possibleMatch.ord)
-                    templateEditor.tempNoteType!!.removeTemplate(possibleMatch.ord)
-                }
-            }
-            notetype.templates = newTemplates
-            Notetypes._updateTemplOrds(notetype)
+        /** @param ord position of the template to remove */
+        private fun deleteTemplate(ord: CardOrdinal) {
+            viewModel.deleteTemplate(ord)
             // Make sure the fragments reinitialize, otherwise the reused ordinal causes staleness
             (templateEditor.mainBinding.cardTemplateEditorPager.adapter as TemplatePagerAdapter).ordinalShift()
             templateEditor.mainBinding.cardTemplateEditorPager.adapter!!
                 .notifyDataSetChanged()
             templateEditor.mainBinding.cardTemplateEditorPager.setCurrentItem(
-                newTemplates.length() - 1,
+                templateEditor.tempNoteType!!.templateCount - 1,
                 templateEditor.animationDisabled(),
             )
         }
 
-        /**
-         * Add new template to a given note type
-         * @param noteType note type to add new template to
-         */
-        private fun addNewTemplate(
-            noteType: NotetypeJson,
-            newTemplate: BackendCardTemplate,
-        ) {
-            val templates = noteType.templates
-            templates.append(newTemplate)
-            templateEditor.tempNoteType!!.addNewTemplate()
+        private fun addNewTemplate(newTemplate: BackendCardTemplate) {
+            val position = viewModel.addTemplate(newTemplate)
             templateEditor.mainBinding.cardTemplateEditorPager.adapter!!
                 .notifyDataSetChanged()
             templateEditor.mainBinding.cardTemplateEditorPager.setCurrentItem(
-                templates.length() - 1,
+                position,
                 templateEditor.animationDisabled(),
             )
-        }
-
-        private fun buildNewTemplate(noteType: NotetypeJson): BackendCardTemplate {
-            val oldCardIndex = requireArguments().getInt(ARG_CARD_INDEX)
-            val templates = noteType.templates
-            val oldTemplate = templates[oldCardIndex]
-            val newTemplate = Notetypes.newTemplate(newCardName(templates))
-            // Set up question & answer formats
-            newTemplate.qfmt = oldTemplate.qfmt
-            newTemplate.afmt = oldTemplate.afmt
-            // Reverse the front and back if only one template
-            if (templates.length() == 1) {
-                flipQA(newTemplate)
-            }
-            val lastExistingOrd = templates.last().ord
-            Timber.d("buildNewTemplate() lastExistingOrd was %s", lastExistingOrd)
-            newTemplate.setOrd(lastExistingOrd + 1)
-            return newTemplate
-        }
-
-        /**
-         * Flip the question and answer side of the template
-         * @param template template to flip
-         */
-        @KotlinCleanup("Use Kotlin's Regex methods")
-        private fun flipQA(template: BackendCardTemplate) {
-            val qfmt = template.qfmt
-            val afmt = template.afmt
-            val m = Pattern.compile("(?s)(.+)<hr id=answer>(.+)").matcher(afmt)
-            template.qfmt =
-                if (!m.find()) {
-                    afmt.replace("{{FrontSide}}", "")
-                } else {
-                    m.group(2)!!.trim()
-                }
-            template.afmt = "{{FrontSide}}\n\n<hr id=answer>\n\n$qfmt"
-        }
-
-        /**
-         * Get name for new template
-         * @param templates array of templates which is being added to
-         * @return name for new template
-         */
-        private fun newCardName(templates: CardTemplates): String {
-            // Start by trying to set the name to "Card n" where n is the new num of templates
-            var n = templates.length() + 1
-            // If the starting point for name already exists, iteratively increase n until we find a unique name
-            while (true) {
-                // Get new name
-                val name = TR.cardTemplatesCard(n)
-                // Cycle through all templates checking if new name exists
-                if (templates.all { name != it.name }) {
-                    return name
-                }
-                n += 1
-            }
         }
 
         data class CardTemplate(

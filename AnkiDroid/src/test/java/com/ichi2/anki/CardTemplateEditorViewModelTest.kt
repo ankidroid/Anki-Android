@@ -3,15 +3,90 @@
 package com.ichi2.anki
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.ichi2.anki.CardTemplateEditorViewModel.DeletionCheck
+import com.ichi2.anki.CollectionManager.TR
 import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotSame
+import kotlin.test.assertNull
 import kotlin.test.assertSame
 
 @RunWith(AndroidJUnit4::class)
 class CardTemplateEditorViewModelTest : RobolectricTest() {
+    @Test
+    fun `a new card type reverses a single card type and counts its cards`() =
+        runTest {
+            addBasicNote("front", "back")
+            val viewModel = CardTemplateEditorViewModel()
+            val edited = viewModel.loadNotetype { col.notetypes.basic }
+
+            val addition = viewModel.prepareNewTemplate(basedOn = 0)
+
+            assertEquals(TR.cardTemplatesCard(2), addition.template.name)
+            assertEquals("{{Back}}", addition.template.qfmt, "the front and back are reversed")
+            assertEquals(1, addition.affectedCards, "the note has a back, so gets a card")
+            assertEquals(1, edited.templateCount, "the card type is added once confirmed")
+
+            assertEquals(1, viewModel.addTemplate(addition.template), "the position of the new card type")
+            assertEquals(2, edited.templateCount)
+            assertNull(edited.getOriginalOrdinal(1), "the new card type is unsaved")
+        }
+
+    @Test
+    fun `the last card type cannot be deleted`() =
+        runTest {
+            val viewModel = CardTemplateEditorViewModel()
+            viewModel.loadNotetype { col.notetypes.basic }
+
+            assertEquals(DeletionCheck.LastCardType, viewModel.checkDeletion(0))
+        }
+
+    @Test
+    fun `deleting a card type counts its cards`() =
+        runTest {
+            addBasicAndReversedNote("front", "back")
+            val viewModel = CardTemplateEditorViewModel()
+            viewModel.loadNotetype { col.notetypes.basicAndReversed }
+
+            val check = assertIs<DeletionCheck.Allowed>(viewModel.checkDeletion(1))
+
+            assertEquals(
+                col.notetypes.basicAndReversed.templates[1]
+                    .name,
+                check.template.name,
+            )
+            assertEquals(1, check.affectedCards)
+        }
+
+    @Test
+    fun `an unsaved card type has no cards to delete`() =
+        runTest {
+            addBasicAndReversedNote("front", "back")
+            val viewModel = CardTemplateEditorViewModel()
+            viewModel.loadNotetype { col.notetypes.basicAndReversed }
+            val position = viewModel.addTemplate(viewModel.prepareNewTemplate(basedOn = 0).template)
+
+            val check = assertIs<DeletionCheck.Allowed>(viewModel.checkDeletion(position))
+
+            assertEquals(0, check.affectedCards)
+        }
+
+    @Test
+    fun `deleting every saved card type would orphan notes`() =
+        runTest {
+            addBasicAndReversedNote("front", "back")
+            val viewModel = CardTemplateEditorViewModel()
+            val edited = viewModel.loadNotetype { col.notetypes.basicAndReversed }
+            viewModel.addTemplate(viewModel.prepareNewTemplate(basedOn = 0).template)
+            viewModel.deleteTemplate(0)
+
+            assertEquals(1, edited.getOriginalOrdinal(0), "'Card 2' moved to the first position")
+            assertEquals(0, edited.getTemplate(0).ord, "the positions are renumbered")
+            assertEquals(DeletionCheck.WouldOrphanNotes, viewModel.checkDeletion(0))
+        }
+
     @Test
     fun `loading the note type edits a copy`() {
         val viewModel = CardTemplateEditorViewModel()

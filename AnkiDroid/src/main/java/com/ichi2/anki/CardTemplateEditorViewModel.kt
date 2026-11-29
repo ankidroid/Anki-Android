@@ -5,14 +5,22 @@ package com.ichi2.anki
 
 import androidx.annotation.VisibleForTesting
 import androidx.lifecycle.ViewModel
+import com.ichi2.anki.CollectionManager.TR
+import com.ichi2.anki.CollectionManager.withCol
+import com.ichi2.anki.common.utils.annotation.KotlinCleanup
 import com.ichi2.anki.exception.ReportableException
 import com.ichi2.anki.libanki.CardOrdinal
+import com.ichi2.anki.libanki.CardTemplate
+import com.ichi2.anki.libanki.CardTemplates
 import com.ichi2.anki.libanki.NotetypeJson
+import com.ichi2.anki.libanki.Notetypes
+import com.ichi2.anki.libanki.utils.append
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import timber.log.Timber
+import java.util.regex.Pattern
 
 class CardTemplateEditorViewModel : ViewModel() {
     private val _state = MutableStateFlow<CardTemplateEditorState>(CardTemplateEditorState.Initializing())
@@ -55,6 +63,146 @@ class CardTemplateEditorViewModel : ViewModel() {
             EditorViewType.BACK -> notetype.getTemplate(ord).afmt = content
             EditorViewType.STYLING -> notetype.css = content
         }
+    }
+
+    /**
+     * Builds a card type to add, based on the card type at [basedOn], and counts the cards it
+     * would create. The card type is added by [addTemplate] once the user confirms.
+     */
+    suspend fun prepareNewTemplate(basedOn: CardOrdinal): PendingAddition {
+        val notetype = requireNotetype().notetype
+        val newTemplate = buildNewTemplate(notetype.templates, basedOn)
+        val affectedCards = withCol { countCardsCreatedBy(notetype, newTemplate) }
+        return PendingAddition(newTemplate, affectedCards)
+    }
+
+    /**
+     * Adds [template] as the last card type. Its cards are created on save.
+     * @return the position of the new card type
+     */
+    fun addTemplate(template: CardTemplate): CardOrdinal {
+        val notetype = requireNotetype()
+        notetype.notetype.templates.append(template)
+        notetype.addNewTemplate()
+        return notetype.templateCount - 1
+    }
+
+    /**
+     * Whether the card type at [ord] can be deleted, and how many cards deleting it would remove.
+     * The card type is deleted by [deleteTemplate] once the user confirms.
+     */
+    suspend fun checkDeletion(ord: CardOrdinal): DeletionCheck {
+        val notetype = requireNotetype()
+        if (notetype.templateCount < 2) return DeletionCheck.LastCardType
+        val originalOrd = notetype.getOriginalOrdinal(ord)
+        val template = notetype.getTemplate(ord)
+        // an unsaved card type has no cards
+        if (originalOrd == null) return DeletionCheck.Allowed(template, affectedCards = 0)
+
+        // The database is unaware of the unsaved deletions: check whether deleting this card
+        // type along with them would leave notes without cards.
+        // It is possible but unlikely that an unsaved card type would generate cards making the
+        // deletion safe, but this isn't handled
+        val deletedOrds = notetype.getDeleteDbOrds(ord)
+        if (withCol { notetypes.getCardIdsForNoteType(notetype.noteTypeId, deletedOrds) } == null) {
+            return DeletionCheck.WouldOrphanNotes
+        }
+        val affectedCards = withCol { notetypes.tmplUseCount(notetype.notetype, originalOrd) }
+        return DeletionCheck.Allowed(template, affectedCards)
+    }
+
+    /** Deletes the card type at [ord]. Its cards are deleted on save. */
+    fun deleteTemplate(ord: CardOrdinal) {
+        Timber.d("deleteTemplate() at ord %d", ord)
+        val notetype = requireNotetype()
+        notetype.notetype.templates.jsonArray
+            .remove(ord)
+        notetype.removeTemplate(ord)
+        Notetypes._updateTemplOrds(notetype.notetype)
+    }
+
+    /** Moves the card type at [from] to [to], keeping its cards. */
+    fun repositionTemplate(
+        from: CardOrdinal,
+        to: CardOrdinal,
+    ) = requireNotetype().repositionTemplate(from, to)
+
+    private fun requireNotetype() = checkNotNull(tempNoteType) { "the note type is not loaded" }
+
+    private fun buildNewTemplate(
+        templates: CardTemplates,
+        basedOn: CardOrdinal,
+    ): CardTemplate {
+        val oldTemplate = templates[basedOn]
+        val newTemplate = Notetypes.newTemplate(newCardName(templates))
+        // Set up question & answer formats
+        newTemplate.qfmt = oldTemplate.qfmt
+        newTemplate.afmt = oldTemplate.afmt
+        // Reverse the front and back if only one template
+        if (templates.length() == 1) {
+            flipQA(newTemplate)
+        }
+        val lastExistingOrd = templates.last().ord
+        Timber.d("buildNewTemplate() lastExistingOrd was %s", lastExistingOrd)
+        newTemplate.setOrd(lastExistingOrd + 1)
+        return newTemplate
+    }
+
+    /**
+     * Flip the question and answer side of the template
+     * @param template template to flip
+     */
+    @KotlinCleanup("Use Kotlin's Regex methods")
+    private fun flipQA(template: CardTemplate) {
+        val qfmt = template.qfmt
+        val afmt = template.afmt
+        val m = Pattern.compile("(?s)(.+)<hr id=answer>(.+)").matcher(afmt)
+        template.qfmt =
+            if (!m.find()) {
+                afmt.replace("{{FrontSide}}", "")
+            } else {
+                m.group(2)!!.trim()
+            }
+        template.afmt = "{{FrontSide}}\n\n<hr id=answer>\n\n$qfmt"
+    }
+
+    /**
+     * Get name for new template
+     * @param templates array of templates which is being added to
+     * @return name for new template
+     */
+    private fun newCardName(templates: CardTemplates): String {
+        // Start by trying to set the name to "Card n" where n is the new num of templates
+        var n = templates.length() + 1
+        // If the starting point for name already exists, iteratively increase n until we find a unique name
+        while (true) {
+            // Get new name
+            val name = TR.cardTemplatesCard(n)
+            // Cycle through all templates checking if new name exists
+            if (templates.all { name != it.name }) {
+                return name
+            }
+            n += 1
+        }
+    }
+
+    /** A card type which is ready to be added, and the number of cards it would create. */
+    data class PendingAddition(
+        val template: CardTemplate,
+        val affectedCards: Int,
+    )
+
+    sealed interface DeletionCheck {
+        /** A note type needs at least one card type */
+        data object LastCardType : DeletionCheck
+
+        /** Deleting the card type would leave notes without any cards */
+        data object WouldOrphanNotes : DeletionCheck
+
+        data class Allowed(
+            val template: CardTemplate,
+            val affectedCards: Int,
+        ) : DeletionCheck
     }
 
     /**
