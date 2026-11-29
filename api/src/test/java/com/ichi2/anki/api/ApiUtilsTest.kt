@@ -38,6 +38,18 @@ internal class ApiUtilsTest {
     }
 
     @Test
+    fun splitFieldsKeepsEmptyTrailingFields() {
+        val output = Utils.splitFields("front" + DELIMITER)
+        assertEquals(listOf("front", ""), output.toList())
+    }
+
+    @Test
+    fun splitFieldsKeepsAllFieldsWhenAllAreEmpty() {
+        val output = Utils.splitFields(DELIMITER)
+        assertEquals(listOf("", ""), output.toList())
+    }
+
+    @Test
     fun joinTagsShouldReturnEmptyStringWhenSetIsValid() {
         val tags = setOf("A", "B", "C")
         assertEquals("A B C", Utils.joinTags(tags))
