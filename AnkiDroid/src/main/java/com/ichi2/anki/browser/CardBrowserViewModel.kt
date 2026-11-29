@@ -146,6 +146,9 @@ class CardBrowserViewModel(
 
     private var successfulSearchRequest: SearchRequest? = null
 
+    /** The collection [successfulSearchRequest] ran against; an import or full sync replaces it */
+    private var successfulSearchCollection: Collection? = null
+
     private class PendingSearchSuccess(
         val request: SearchRequest,
         val callback: () -> Unit,
@@ -1517,7 +1520,10 @@ class CardBrowserViewModel(
         val cachedRequest = successfulSearchRequest
         val isDuplicateSearch =
             !forceRefresh && cachedRequest != null &&
-                withCol { searchRequest.asSearchString()?.let { it == cachedRequest.asSearchString() } == true } &&
+                withCol {
+                    this === successfulSearchCollection &&
+                        searchRequest.asSearchString()?.let { it == cachedRequest.asSearchString() } == true
+                } &&
                 successfulSearchRequest === cachedRequest
         // Collection access can suspend while a newer submission updates the query.
         if (submissionId != latestSearchSubmissionId) return@launch
@@ -1552,6 +1558,7 @@ class CardBrowserViewModel(
         viewModelScope.launch {
             searchJob?.cancel()
             successfulSearchRequest = null
+            successfulSearchCollection = null
             flowOfSearchFeedback.value = null
             // update the UI while we're searching
             clearCardsList()
@@ -1567,7 +1574,7 @@ class CardBrowserViewModel(
                         }
                     },
                 ) {
-                    val searchString = withCol { searchRequest.toSearchString().getOrThrow() }
+                    val (searchCollection, searchString) = withCol { this to searchRequest.toSearchString().getOrThrow() }
                     flowOfSearchState.emit(SearchState.Searching)
                     val sortOrder = SortType.buildSortOrder()
                     Timber.d("performing search: '%s'; order: %s", searchString, sortOrder)
@@ -1585,6 +1592,7 @@ class CardBrowserViewModel(
                     withContext(Dispatchers.Main) {
                         ensureActive()
                         successfulSearchRequest = searchRequest
+                        successfulSearchCollection = searchCollection
                         flowOfSearchState.emit(completed)
                         flowOfSearchFeedback.value = completed.takeUnless { feedbackMode == BrowserSearchFeedbackMode.NONE }
                         if (pendingSearchSuccess === pendingSuccess) {
