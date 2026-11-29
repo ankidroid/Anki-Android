@@ -80,6 +80,7 @@ class SwitchProfilesViewModel(
     fun renameProfile(name: ProfileName) {
         val profile = profileBeingRenamed.value ?: return
         profileBeingRenamed.value = null
+        if (isStale(profile)) return
         Timber.i("Rename profile confirmed: %s", profile.id)
         profileManager.renameProfile(profile.id, name)
         refresh()
@@ -97,6 +98,7 @@ class SwitchProfilesViewModel(
     fun switchProfile() {
         val profile = profileToSwitchTo.value ?: return
         profileToSwitchTo.value = null
+        if (isStale(profile)) return
         if (!profileManager.tryStartSwitch()) return
         Timber.i("Switch profile confirmed: %s", profile.id)
         viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
@@ -140,6 +142,19 @@ class SwitchProfilesViewModel(
     fun deleteProfile(profile: ProfileItem) {
         Timber.i("Delete profile requested: %s", profile.id)
         // TODO: implement profile deletion via ProfileManager
+    }
+
+    /**
+     * Whether [profile] no longer matches the registry, for example because another
+     * screen renamed it after the dialog opened. The user confirmed what they saw,
+     * so a stale confirmation is dropped and the list is reloaded instead.
+     */
+    private fun isStale(profile: ProfileItem): Boolean {
+        val current = profileManager.getAllProfiles()[profile.id]?.displayName?.value
+        if (current == profile.name) return false
+        Timber.i("Ignoring a stale confirmation for %s", profile.id)
+        refresh()
+        return true
     }
 
     /** Reloads the list from the registry. */
