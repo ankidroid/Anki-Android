@@ -7,6 +7,7 @@ import androidx.annotation.VisibleForTesting
 import androidx.lifecycle.ViewModel
 import com.ichi2.anki.exception.ReportableException
 import com.ichi2.anki.libanki.CardOrdinal
+import com.ichi2.anki.libanki.NotetypeJson
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -16,6 +17,28 @@ import timber.log.Timber
 class CardTemplateEditorViewModel : ViewModel() {
     private val _state = MutableStateFlow<CardTemplateEditorState>(CardTemplateEditorState.Initializing())
     val state: StateFlow<CardTemplateEditorState> = _state.asStateFlow()
+
+    /**
+     * The note type being edited, including unsaved changes.
+     *
+     * Null before it is loaded and after the changes are discarded. It is retained across
+     * configuration changes; after process death the activity restores it from its saved state.
+     */
+    var tempNoteType: CardTemplateNotetype? = null
+
+    /**
+     * Starts editing the note type, keeping any edits already in progress.
+     *
+     * @param loadNotetype loads the note type from the collection, if there are no edits in progress
+     * @return the note type being edited
+     */
+    fun loadNotetype(loadNotetype: () -> NotetypeJson): CardTemplateNotetype {
+        val notetype = tempNoteType ?: CardTemplateNotetype(loadNotetype().deepClone()).also { tempNoteType = it }
+        if (_state.value !is CardTemplateEditorState.Loaded) {
+            onLoadComplete()
+        }
+        return notetype
+    }
 
     /**
      * Transitions to the Loaded state.

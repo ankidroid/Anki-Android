@@ -154,9 +154,14 @@ open class CardTemplateEditor : AnkiActivity(R.layout.activity_card_template_edi
     internal val mainBinding: IncludeCardTemplateEditorMainBinding
         get() = binding.templateEditor
 
+    /** @see CardTemplateEditorViewModel.tempNoteType */
     // TODO: see if it is feasible to use mockk to cause a crash
     @VisibleForTesting
-    var tempNoteType: CardTemplateNotetype? = null
+    var tempNoteType: CardTemplateNotetype?
+        get() = viewModel.tempNoteType
+        set(value) {
+            viewModel.tempNoteType = value
+        }
     private var fieldNames: List<String>? = null
     private var noteTypeId: NoteTypeId = 0
     private var noteId: NoteId = 0
@@ -233,7 +238,10 @@ open class CardTemplateEditor : AnkiActivity(R.layout.activity_card_template_edi
             startingOrdId = savedInstanceState.getInt(STATE_STARTING_TEMPLATE_ORDINAL)
             tabToCursorPositions = savedInstanceState.getSerializableCompat<HashMap<Int, HashMap<Int, Int>>>(STATE_TAB_TO_CURSOR_POSITION)!!
             tabToViewId = savedInstanceState.getSerializableCompat<HashMap<Int, Int?>>(STATE_TAB_TO_VIEW_ID)!!
-            tempNoteType = CardTemplateNotetype.fromBundle(savedInstanceState)
+            // After a configuration change the ViewModel still holds the edits
+            if (tempNoteType == null) {
+                tempNoteType = CardTemplateNotetype.fromBundle(savedInstanceState)
+            }
         }
 
         fragmented = binding.fragmentContainer?.isVisible == true
@@ -427,10 +435,7 @@ open class CardTemplateEditor : AnkiActivity(R.layout.activity_card_template_edi
         col.notetypes.clearCache()
         // The first time the activity loads it has a model id but no edits yet, so no edited model
         // take the passed model id load it up for editing
-        if (tempNoteType == null) {
-            tempNoteType = CardTemplateNotetype(col.notetypes.get(noteTypeId)!!.deepClone())
-            // Timber.d("onCollectionLoaded() model is %s", mTempModel.getModel().toString(2));
-        }
+        viewModel.loadNotetype { col.notetypes.get(noteTypeId)!! }
         fieldNames = tempNoteType!!.notetype.fieldsNames
         // Set up the ViewPager with the sections adapter.
         mainBinding.cardTemplateEditorPager.adapter = TemplatePagerAdapter(this@CardTemplateEditor)

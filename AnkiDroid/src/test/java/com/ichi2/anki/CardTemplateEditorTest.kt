@@ -1394,6 +1394,34 @@ class CardTemplateEditorTest : RobolectricTest() {
         assertEquals("Only the deleted card type's card should be removed", listOf(reverseCardId), note.cids())
     }
 
+    @Test
+    fun `selecting a card type updates the ViewModel`() {
+        withCardTemplateEditor(col.notetypes.basicAndReversed) {
+            selectTab(1)
+            advanceRobolectricLooper()
+
+            val state = viewModel.state.value
+            assertTrue("The editor should be loaded, was $state", state is CardTemplateEditorState.Loaded)
+            assertEquals("The selected card type", 1, (state as CardTemplateEditorState.Loaded).currentTemplateOrd)
+        }
+    }
+
+    @Test
+    fun `the ViewModel keeps the edited note type across recreation`() {
+        val intent = CardEditor(ntid = col.notetypes.basic.id).toIntent(targetContext)
+        val controller = startActivityControllerNormallyOpenCollectionWithIntent(CardTemplateEditor::class.java, intent)
+        val edited = controller.get().tempNoteType
+
+        controller.recreate()
+        advanceRobolectricLooper()
+
+        assertNotNull("The note type should be loaded", edited)
+        assertTrue("The edited note type should be retained", edited === controller.get().tempNoteType)
+    }
+
+    private val CardTemplateEditor.viewModel
+        get() = ViewModelProvider(this)[CardTemplateEditorViewModel::class.java]
+
     private fun CardTemplateEditor.deleteSelectedCardType() {
         assertTrue("Unable to delete the card type", shadowOf(this).clickMenuItem(R.id.action_delete))
         advanceRobolectricLooper()
