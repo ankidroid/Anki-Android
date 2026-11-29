@@ -61,7 +61,6 @@ import com.google.android.material.tabs.TabLayoutMediator
 import com.ichi2.anki.CardTemplateEditorViewModel.DeletionCheck
 import com.ichi2.anki.CardTemplateEditorViewModel.PendingAddition
 import com.ichi2.anki.CollectionManager.TR
-import com.ichi2.anki.CollectionManager.withCol
 import com.ichi2.anki.android.input.ShortcutGroup
 import com.ichi2.anki.android.input.shortcut
 import com.ichi2.anki.cardviewer.SingleCardSide
@@ -86,16 +85,12 @@ import com.ichi2.anki.dialogs.registerDeckSelectedHandler
 import com.ichi2.anki.dialogs.startDeckSelection
 import com.ichi2.anki.libanki.CardOrdinal
 import com.ichi2.anki.libanki.Collection
-import com.ichi2.anki.libanki.Note
 import com.ichi2.anki.libanki.NoteId
 import com.ichi2.anki.libanki.NoteTypeId
 import com.ichi2.anki.libanki.NotetypeJson
 import com.ichi2.anki.libanki.Notetypes.Companion.NOT_FOUND_NOTE_TYPE
 import com.ichi2.anki.libanki.backend.BackendUtils
 import com.ichi2.anki.libanki.backend.model.toBackendNote
-import com.ichi2.anki.libanki.exception.ConfirmModSchemaException
-import com.ichi2.anki.libanki.getStockNotetype
-import com.ichi2.anki.libanki.getStockNotetypeKinds
 import com.ichi2.anki.model.SelectableDeck
 import com.ichi2.anki.notetype.CardTypeName
 import com.ichi2.anki.notetype.RenameCardTypeDialog
@@ -123,7 +118,6 @@ import kotlinx.coroutines.launch
 import net.ankiweb.rsdroid.Translations
 import net.ankiweb.rsdroid.exceptions.BackendTemplateException
 import org.json.JSONException
-import org.json.JSONObject
 import timber.log.Timber
 import java.util.concurrent.TimeoutException
 import kotlin.math.max
@@ -235,8 +229,8 @@ open class CardTemplateEditor : AnkiActivity(R.layout.activity_card_template_edi
             tabToCursorPositions = savedInstanceState.getSerializableCompat<HashMap<Int, HashMap<Int, Int>>>(STATE_TAB_TO_CURSOR_POSITION)!!
             tabToViewId = savedInstanceState.getSerializableCompat<HashMap<Int, Int?>>(STATE_TAB_TO_VIEW_ID)!!
             // After a configuration change the ViewModel still holds the edits
-            if (tempNoteType == null) {
-                tempNoteType = CardTemplateNotetype.fromBundle(savedInstanceState)
+            if (viewModel.tempNoteType == null) {
+                viewModel.tempNoteType = CardTemplateNotetype.fromBundle(savedInstanceState)
             }
         }
 
@@ -366,9 +360,9 @@ open class CardTemplateEditor : AnkiActivity(R.layout.activity_card_template_edi
             return
         }
         launchCatchingTask {
-            val notetype = tempNoteType!!.notetype
+            val notetype = viewModel.editedNotetype.notetype
             val notetypeFile = NotetypeFile(this@CardTemplateEditor, notetype)
-            val note = withCol { currentFragment?.getNote(this) ?: Note.fromNotetypeId(this@withCol, notetype.id) }
+            val note = viewModel.previewNote(currentFragment?.previewNoteId)
             val args =
                 TemplatePreviewerArguments(
                     notetypeFile = notetypeFile,
@@ -406,7 +400,7 @@ open class CardTemplateEditor : AnkiActivity(R.layout.activity_card_template_edi
 
     public override fun onSaveInstanceState(outState: Bundle) {
         with(outState) {
-            tempNoteType?.let { putAll(it.toBundle()) }
+            viewModel.tempNoteType?.let { putAll(it.toBundle()) }
             putLong(STATE_NOTE_TYPE_ID, noteTypeId)
             putLong(STATE_NOTE_ID, noteId)
             putInt(STATE_STARTING_TEMPLATE_ORDINAL, ord)
@@ -437,8 +431,8 @@ open class CardTemplateEditor : AnkiActivity(R.layout.activity_card_template_edi
         col.notetypes.clearCache()
         // The first time the activity loads it has a model id but no edits yet, so no edited model
         // take the passed model id load it up for editing
-        viewModel.loadNotetype { col.notetypes.get(noteTypeId)!! }
-        fieldNames = tempNoteType!!.notetype.fieldsNames
+        val notetype = viewModel.loadNotetype { col.notetypes.get(noteTypeId)!! }
+        fieldNames = notetype.notetype.fieldsNames
         // Set up the ViewPager with the sections adapter.
         mainBinding.cardTemplateEditorPager.adapter = TemplatePagerAdapter(this@CardTemplateEditor)
 
@@ -453,13 +447,13 @@ open class CardTemplateEditor : AnkiActivity(R.layout.activity_card_template_edi
             topBinding.slidingTabs,
             mainBinding.cardTemplateEditorPager,
         ) { tab: TabLayout.Tab, position: Int ->
-            tab.text = tempNoteType!!.getTemplate(position).name
+            tab.text = viewModel.editedNotetype.getTemplate(position).name
         }.apply { attach() }
 
         // Set activity title
         supportActionBar?.let {
             it.setTitle(CommonString.title_activity_template_editor)
-            it.subtitle = tempNoteType!!.notetype.name
+            it.subtitle = notetype.notetype.name
         }
         // Close collection opening dialog if needed
         Timber.i("CardTemplateEditor:: Card template editor successfully started for note type id %d", noteTypeId)
@@ -502,34 +496,25 @@ open class CardTemplateEditor : AnkiActivity(R.layout.activity_card_template_edi
     /** When a deck is selected via Deck Override  */
     fun onDeckSelected(deck: SelectableDeck?) {
         require(deck is SelectableDeck.Deck?)
-        if (tempNoteType!!.notetype.isCloze) {
-            Timber.w("Attempted to set deck for cloze note type")
-            showSnackbar(getString(CommonString.multimedia_editor_something_wrong), Snackbar.LENGTH_SHORT)
-            return
-        }
-
-        val template = tempNoteType!!.getTemplate(ord)
-        val templateName = template.name
-
-        if (deck != null && getColUnsafe.decks.isFiltered(deck.deckId)) {
-            Timber.w("Attempted to set default deck of %s to dynamic deck %s", templateName, deck.name)
-            showSnackbar(getString(CommonString.multimedia_editor_something_wrong), Snackbar.LENGTH_SHORT)
-            return
-        }
-
-        val message: String =
-            if (deck == null) {
-                Timber.i("Removing default template from template '%s'", templateName)
-                template.jsonObject.put("did", JSONObject.NULL)
-                getString(CommonString.model_manager_deck_override_removed_message, templateName)
-            } else {
-                Timber.i("Setting template '%s' to '%s'", templateName, deck.name)
-                template.jsonObject.put("did", deck.deckId)
-                getString(CommonString.model_manager_deck_override_added_message, templateName, deck.name)
+        val ord = ord
+        launchCatchingTask {
+            if (!viewModel.setDeckOverride(ord, deck)) {
+                showSnackbar(getString(CommonString.multimedia_editor_something_wrong), Snackbar.LENGTH_SHORT)
+                return@launchCatchingTask
             }
+            val templateName = viewModel.editedNotetype.getTemplate(ord).name
+            val message: String =
+                if (deck == null) {
+                    getString(CommonString.model_manager_deck_override_removed_message, templateName)
+                } else {
+                    getString(CommonString.model_manager_deck_override_added_message, templateName, deck.name)
+                }
+            showSnackbar(message, Snackbar.LENGTH_SHORT)
+            onDeckOverrideChanged()
+        }
+    }
 
-        showSnackbar(message, Snackbar.LENGTH_SHORT)
-
+    private fun onDeckOverrideChanged() {
         // Deck Override can change from "on" <-> "off"
         invalidateOptionsMenu()
         updateDiscardChangesCallback()
@@ -586,7 +571,7 @@ open class CardTemplateEditor : AnkiActivity(R.layout.activity_card_template_edi
             }
             KeyEvent.KEYCODE_O -> {
                 Timber.i("Ctrl+O: Display deck override dialog from keypress")
-                currentFragment.displayDeckOverrideDialog(currentFragment.tempModel)
+                currentFragment.displayDeckOverrideDialog()
             }
             KeyEvent.KEYCODE_M -> {
                 Timber.i("Ctrl+M: Copy markdown from keypress")
@@ -611,7 +596,7 @@ open class CardTemplateEditor : AnkiActivity(R.layout.activity_card_template_edi
         to: CardOrdinal,
     ) {
         if (from == to) return
-        val positions = (0 until tempNoteType!!.templateCount).toMutableList()
+        val positions = (0 until viewModel.editedNotetype.templateCount).toMutableList()
         // Save the live cursor positions before the fragments are recreated at their new positions.
         for (position in positions) {
             templateFragment(position)?.takeIf { it.view != null }?.let { fragment ->
@@ -661,7 +646,7 @@ open class CardTemplateEditor : AnkiActivity(R.layout.activity_card_template_edi
             return CardTemplateFragment.newInstance(position, noteId, editorViewId)
         }
 
-        override fun getItemCount(): Int = tempNoteType?.templateCount ?: 0
+        override fun getItemCount(): Int = viewModel.tempNoteType?.templateCount ?: 0
 
         override fun getItemId(position: Int): Long = baseId + position
 
@@ -711,7 +696,7 @@ open class CardTemplateEditor : AnkiActivity(R.layout.activity_card_template_edi
             get() = templateEditor.mainBinding.cardTemplateEditorPager.currentItem == cardIndex
 
         private val templateName
-            get() = tempModel.notetype.templates[cardIndex].name
+            get() = editedNotetype.notetype.templates[cardIndex].name
 
         val insertFieldRequestKey
             get() = "request_field_insert_$cardIndex"
@@ -730,7 +715,10 @@ open class CardTemplateEditor : AnkiActivity(R.layout.activity_card_template_edi
         private val viewModel by activityViewModels<CardTemplateEditorViewModel>()
 
         private lateinit var templateEditor: CardTemplateEditor
-        lateinit var tempModel: CardTemplateNotetype
+
+        /** @see CardTemplateEditorViewModel.editedNotetype */
+        private val editedNotetype: CardTemplateNotetype
+            get() = viewModel.editedNotetype
 
         override fun onViewCreated(
             view: View,
@@ -738,11 +726,10 @@ open class CardTemplateEditor : AnkiActivity(R.layout.activity_card_template_edi
         ) {
             // Storing a reference to the templateEditor allows us to use member variables
             templateEditor = activity as CardTemplateEditor
-            tempModel = templateEditor.tempNoteType!!
             // Load template
             val template: BackendCardTemplate =
                 try {
-                    tempModel.getTemplate(cardIndex)
+                    editedNotetype.getTemplate(cardIndex)
                 } catch (e: JSONException) {
                     Timber.d(e, "Exception loading template in CardTemplateFragment. Probably stale fragment.")
                     return
@@ -809,7 +796,7 @@ open class CardTemplateEditor : AnkiActivity(R.layout.activity_card_template_edi
                         setCurrentEditorView(
                             currentSelectedId,
                             cardIndex,
-                            tempModel.css,
+                            editedNotetype.css,
                         )
 
                     R.id.back_edit ->
@@ -980,7 +967,7 @@ open class CardTemplateEditor : AnkiActivity(R.layout.activity_card_template_edi
 
                 // use the ord of the selected template, not the ord of the currently edited card
 
-                val ord = tempModel.getOriginalOrdinal(templateEditor.ord)
+                val ord = editedNotetype.getOriginalOrdinal(templateEditor.ord)
 
                 val dialog =
                     InsertFieldDialog.newInstance(
@@ -991,7 +978,7 @@ open class CardTemplateEditor : AnkiActivity(R.layout.activity_card_template_edi
                                 noteId = noteId,
                                 ord = ord,
                                 cardTemplateName = templateName,
-                                noteTypeName = tempModel.notetype.name,
+                                noteTypeName = editedNotetype.notetype.name,
                             ),
                         requestKey = insertFieldRequestKey,
                     )
@@ -1009,11 +996,11 @@ open class CardTemplateEditor : AnkiActivity(R.layout.activity_card_template_edi
                 return
             }
             val ordinal = templateEditor.ord
-            val template = templateEditor.tempNoteType!!.getTemplate(ordinal)
+            val template = editedNotetype.getTemplate(ordinal)
 
             // obtain the current names (potentially unsaved)
             val existingNames =
-                templateEditor.tempNoteType!!
+                editedNotetype
                     .notetype.templates
                     .map { CardTypeName.fromString(it.name) }
 
@@ -1023,10 +1010,9 @@ open class CardTemplateEditor : AnkiActivity(R.layout.activity_card_template_edi
                 currentName = CardTypeName.fromString(template.name),
                 existingNames = existingNames,
             ) { newName ->
-                template.name = newName.value
+                viewModel.renameTemplate(ordinal, newName)
                 templateEditor.updateDiscardChangesCallback()
                 Timber.i("updated card template name")
-                Timber.d("updated name of template %d to '%s'", ordinal, newName)
 
                 // update the tab
                 templateEditor.mainBinding.cardTemplateEditorPager.adapter!!
@@ -1037,11 +1023,11 @@ open class CardTemplateEditor : AnkiActivity(R.layout.activity_card_template_edi
         }
 
         private fun showRepositionDialog() {
-            if (noteTypeCreatesDynamicNumberOfNotes() || tempModel.templateCount < 2) return
+            if (noteTypeCreatesDynamicNumberOfNotes() || editedNotetype.templateCount < 2) return
             val currentPosition = templateEditor.ord
             RepositionCardTemplateDialog.showInstance(
                 requireContext(),
-                tempModel.templateCount,
+                editedNotetype.templateCount,
             ) { newPosition ->
                 val newOrdinal = newPosition - 1
                 if (newOrdinal == currentPosition) return@showInstance
@@ -1087,7 +1073,7 @@ open class CardTemplateEditor : AnkiActivity(R.layout.activity_card_template_edi
          */
         @NeedsTest("cannot perform operations on Image Occlusion")
         private fun noteTypeCreatesDynamicNumberOfNotes(): Boolean {
-            val noteType = templateEditor.tempNoteType!!.notetype
+            val noteType = editedNotetype.notetype
             return noteType.isCloze || noteType.isImageOcclusion
         }
 
@@ -1142,7 +1128,7 @@ open class CardTemplateEditor : AnkiActivity(R.layout.activity_card_template_edi
         }
 
         fun addCardTemplate() {
-            if (templateEditor.tempNoteType!!.notetype.isCloze) {
+            if (editedNotetype.notetype.isCloze) {
                 Timber.w("addCardTemplate attempted on cloze note type")
                 return
             }
@@ -1192,7 +1178,7 @@ open class CardTemplateEditor : AnkiActivity(R.layout.activity_card_template_edi
         fun setupCommonMenu(menu: Menu) {
             menu.findItem(R.id.action_restore_to_default).title = TR.sentenceCase.restoreToDefault
             menu.findItem(R.id.action_card_browser_appearance).title = TR.sentenceCase.browserAppearance
-            menu.findItem(R.id.action_reposition).isVisible = !noteTypeCreatesDynamicNumberOfNotes() && tempModel.templateCount > 1
+            menu.findItem(R.id.action_reposition).isVisible = !noteTypeCreatesDynamicNumberOfNotes() && editedNotetype.templateCount > 1
             if (noteTypeCreatesDynamicNumberOfNotes()) {
                 Timber.d("Editing cloze/occlusion note type, disabling add/delete card template and deck override functionality")
                 menu.findItem(R.id.action_add).isVisible = false
@@ -1211,7 +1197,7 @@ open class CardTemplateEditor : AnkiActivity(R.layout.activity_card_template_edi
             }
 
             // It is invalid to delete if there is only one card template, remove the option from UI
-            if (templateEditor.tempNoteType!!.templateCount < 2) {
+            if (editedNotetype.templateCount < 2) {
                 menu.findItem(R.id.action_delete).isVisible = false
             }
 
@@ -1274,7 +1260,7 @@ open class CardTemplateEditor : AnkiActivity(R.layout.activity_card_template_edi
                 }
                 R.id.action_add_deck_override -> {
                     Timber.i("CardTemplateEditor:: Deck override button pressed")
-                    displayDeckOverrideDialog(tempModel)
+                    displayDeckOverrideDialog()
                     return true
                 }
                 R.id.action_preview -> {
@@ -1306,7 +1292,7 @@ open class CardTemplateEditor : AnkiActivity(R.layout.activity_card_template_edi
                         }
                     }
 
-                    val originalStockKind = tempModel.notetype.originalStockKind
+                    val originalStockKind = editedNotetype.notetype.originalStockKind
                     if (originalStockKind != ORIGINAL_STOCK_KIND_UNKNOWN_VALUE) {
                         Timber.d("Asking to restore to original stock kind %s", originalStockKind)
                         askUser()
@@ -1315,16 +1301,12 @@ open class CardTemplateEditor : AnkiActivity(R.layout.activity_card_template_edi
 
                     launchCatchingTask {
                         Timber.d("Unknown stock kind: asking which kind to restore to")
-                        val stockNotetypeKinds = getStockNotetypeKinds()
-                        val stockNotetypesNames =
-                            withCol {
-                                stockNotetypeKinds.map { getStockNotetype(it).name }
-                            }
+                        val stockNotetypes = viewModel.stockNotetypes()
                         AlertDialog.Builder(requireContext()).show {
                             setTitle(TR.sentenceCase.restoreToDefault)
                             setNegativeButton(CommonString.dialog_cancel) { _, _ -> }
-                            listItems(stockNotetypesNames) { _: DialogInterface, index: Int ->
-                                val kind = stockNotetypeKinds[index]
+                            listItems(stockNotetypes.map { (_, name) -> name }) { _: DialogInterface, index: Int ->
+                                val (kind, _) = stockNotetypes[index]
                                 askUser(kind)
                             }
                         }
@@ -1340,13 +1322,12 @@ open class CardTemplateEditor : AnkiActivity(R.layout.activity_card_template_edi
         private val currentTemplate: CardTemplate?
             get() =
                 try {
-                    val tempModel = templateEditor.tempNoteType
                     val template: BackendCardTemplate =
-                        tempModel!!.getTemplate(templateEditor.ord)
+                        editedNotetype.getTemplate(templateEditor.ord)
                     CardTemplate(
                         front = template.qfmt,
                         back = template.afmt,
-                        style = tempModel.css,
+                        style = editedNotetype.css,
                     )
                 } catch (e: Exception) {
                     Timber.w(e, "Exception loading template in CardTemplateFragment. Probably stale fragment.")
@@ -1366,16 +1347,14 @@ open class CardTemplateEditor : AnkiActivity(R.layout.activity_card_template_edi
             }
         }
 
-        fun getNote(col: Collection): Note? {
-            val nid = requireArguments().getLong(EXTRA_NOTE_ID)
-            return if (nid != -1L) col.getNote(nid) else null
-        }
+        /** The note to preview the card types with, or null to use an empty note */
+        val previewNoteId: NoteId?
+            get() = requireArguments().getLong(EXTRA_NOTE_ID).takeIf { it != -1L }
 
         fun performPreview() {
             launchCatchingTask {
-                val notetype = templateEditor.tempNoteType!!.notetype
-                val notetypeFile = NotetypeFile(requireContext(), notetype)
-                val note = withCol { getNote(this) ?: Note.fromNotetypeId(this@withCol, notetype.id) }
+                val notetypeFile = NotetypeFile(requireContext(), editedNotetype.notetype)
+                val note = viewModel.previewNote(previewNoteId)
                 val args =
                     TemplatePreviewerArguments(
                         notetypeFile = notetypeFile,
@@ -1390,13 +1369,13 @@ open class CardTemplateEditor : AnkiActivity(R.layout.activity_card_template_edi
             }
         }
 
-        fun displayDeckOverrideDialog(tempModel: CardTemplateNotetype) =
+        fun displayDeckOverrideDialog() =
             launchCatchingTask {
-                if (tempModel.notetype.isCloze) {
+                if (editedNotetype.notetype.isCloze) {
                     showSnackbar(getString(CommonString.multimedia_editor_something_wrong), Snackbar.LENGTH_SHORT)
                     return@launchCatchingTask
                 }
-                val name = getCurrentTemplateName(tempModel)
+                val name = getCurrentTemplateName()
                 val title = getString(CommonString.card_template_editor_deck_override)
                 val explanation = getString(CommonString.deck_override_explanation, name)
                 // Anki Desktop allows Dynamic decks, have reported this as a bug:
@@ -1404,9 +1383,9 @@ open class CardTemplateEditor : AnkiActivity(R.layout.activity_card_template_edi
                 startDeckSelection(title = title, templateEditorMessage = explanation, allowAll = false, allowFiltered = false)
             }
 
-        private fun getCurrentTemplateName(tempModel: CardTemplateNotetype): String =
+        private fun getCurrentTemplateName(): String =
             try {
-                val template = tempModel.getTemplate(templateEditor.ord)
+                val template = editedNotetype.getTemplate(templateEditor.ord)
                 template.name
             } catch (e: Exception) {
                 Timber.w(e, "Failed to get name for template")
@@ -1423,7 +1402,7 @@ open class CardTemplateEditor : AnkiActivity(R.layout.activity_card_template_edi
         private fun getCurrentTemplate(): BackendCardTemplate? {
             val currentCardTemplateIndex = getCurrentCardTemplateIndex()
             return try {
-                templateEditor.tempNoteType!!.notetype.templates[currentCardTemplateIndex]
+                editedNotetype.notetype.templates[currentCardTemplateIndex]
             } catch (e: JSONException) {
                 Timber.w(e, "CardTemplateEditor::getCurrentTemplate - unexpectedly unable to fetch template? %d", currentCardTemplateIndex)
                 null
@@ -1464,9 +1443,8 @@ open class CardTemplateEditor : AnkiActivity(R.layout.activity_card_template_edi
                 return
             }
             Timber.i("Applying Card Template Browser Appearance result")
-            val currentTemplate = getCurrentTemplate()
-            if (currentTemplate != null) {
-                result.applyTo(currentTemplate)
+            if (getCurrentTemplate() != null) {
+                viewModel.updateBrowserAppearance(getCurrentCardTemplateIndex(), result)
                 templateEditor.updateDiscardChangesCallback()
             }
         }
@@ -1547,21 +1525,26 @@ open class CardTemplateEditor : AnkiActivity(R.layout.activity_card_template_edi
          * @param schemaChangingAction The action to execute (adding / removing card)
          */
         private fun executeWithSyncCheck(schemaChangingAction: Runnable) {
-            try {
-                templateEditor.getColUnsafe.modSchema(check = true)
-                schemaChangingAction.run()
-                templateEditor.updateDiscardChangesCallback()
-                templateEditor.loadTemplatePreviewerFragmentIfFragmented()
-            } catch (e: ConfirmModSchemaException) {
-                e.log()
+            // the activity's scope: the action may replace this fragment
+            val templateEditor = templateEditor
+            val viewModel = viewModel
+            templateEditor.launchCatchingTask {
+                if (viewModel.tryModifySchema()) {
+                    schemaChangingAction.run()
+                    templateEditor.updateDiscardChangesCallback()
+                    templateEditor.loadTemplatePreviewerFragmentIfFragmented()
+                    return@launchCatchingTask
+                }
                 val d = ConfirmationDialog()
-                d.setArgs(resources.getString(CommonString.full_sync_confirmation))
+                d.setArgs(templateEditor.getString(CommonString.full_sync_confirmation))
                 val confirm =
                     Runnable {
-                        templateEditor.getColUnsafe.modSchema(check = false)
-                        schemaChangingAction.run()
-                        templateEditor.updateDiscardChangesCallback()
-                        templateEditor.dismissAllDialogFragments()
+                        templateEditor.launchCatchingTask {
+                            viewModel.confirmFullSync()
+                            schemaChangingAction.run()
+                            templateEditor.updateDiscardChangesCallback()
+                            templateEditor.dismissAllDialogFragments()
+                        }
                     }
                 val cancel = Runnable { templateEditor.dismissAllDialogFragments() }
                 d.setConfirm(confirm)
@@ -1578,7 +1561,7 @@ open class CardTemplateEditor : AnkiActivity(R.layout.activity_card_template_edi
             templateEditor.mainBinding.cardTemplateEditorPager.adapter!!
                 .notifyDataSetChanged()
             templateEditor.mainBinding.cardTemplateEditorPager.setCurrentItem(
-                templateEditor.tempNoteType!!.templateCount - 1,
+                editedNotetype.templateCount - 1,
                 templateEditor.animationDisabled(),
             )
         }

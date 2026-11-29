@@ -15,14 +15,22 @@ import com.ichi2.anki.exception.ReportableException
 import com.ichi2.anki.libanki.CardOrdinal
 import com.ichi2.anki.libanki.CardTemplate
 import com.ichi2.anki.libanki.CardTemplates
+import com.ichi2.anki.libanki.Note
+import com.ichi2.anki.libanki.NoteId
 import com.ichi2.anki.libanki.NotetypeJson
 import com.ichi2.anki.libanki.Notetypes
+import com.ichi2.anki.libanki.exception.ConfirmModSchemaException
+import com.ichi2.anki.libanki.getStockNotetype
+import com.ichi2.anki.libanki.getStockNotetypeKinds
 import com.ichi2.anki.libanki.utils.append
+import com.ichi2.anki.model.SelectableDeck
+import com.ichi2.anki.notetype.CardTypeName
 import com.ichi2.anki.observability.undoableOp
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import org.json.JSONObject
 import timber.log.Timber
 import java.util.regex.Pattern
 
@@ -37,6 +45,10 @@ class CardTemplateEditorViewModel : ViewModel() {
      * configuration changes; after process death the activity restores it from its saved state.
      */
     var tempNoteType: CardTemplateNotetype? = null
+
+    /** The note type being edited. Only valid once it is loaded and until the editor finishes */
+    val editedNotetype: CardTemplateNotetype
+        get() = requireNotetype()
 
     /** The note type as saved in the collection, which [hasChanges] compares against. Not modified */
     private var savedNotetype: NotetypeJson? = null
@@ -168,6 +180,81 @@ class CardTemplateEditorViewModel : ViewModel() {
         from: CardOrdinal,
         to: CardOrdinal,
     ) = requireNotetype().repositionTemplate(from, to)
+
+    /** Renames the card type at [ord]. */
+    fun renameTemplate(
+        ord: CardOrdinal,
+        name: CardTypeName,
+    ) {
+        Timber.d("updated name of template %d to '%s'", ord, name)
+        requireNotetype().getTemplate(ord).name = name.value
+    }
+
+    /** Sets how the card type at [ord] is displayed in the browser. */
+    fun updateBrowserAppearance(
+        ord: CardOrdinal,
+        appearance: CardTemplateBrowserAppearanceEditor.Result,
+    ) = appearance.applyTo(requireNotetype().getTemplate(ord))
+
+    /**
+     * Sets the deck which new cards of the card type at [ord] are added to, or removes it if [deck] is null.
+     *
+     * @return false if the deck can't be set: cloze note types have one card type, and filtered
+     * decks can't hold new cards
+     */
+    suspend fun setDeckOverride(
+        ord: CardOrdinal,
+        deck: SelectableDeck.Deck?,
+    ): Boolean {
+        val notetype = requireNotetype()
+        if (notetype.notetype.isCloze) {
+            Timber.w("Attempted to set deck for cloze note type")
+            return false
+        }
+        val template = notetype.getTemplate(ord)
+        if (deck != null && withCol { decks.isFiltered(deck.deckId) }) {
+            Timber.w("Attempted to set default deck of %s to dynamic deck %s", template.name, deck.name)
+            return false
+        }
+        Timber.i("Setting the deck override of template '%s' to '%s'", template.name, deck?.name)
+        template.jsonObject.put("did", deck?.deckId ?: JSONObject.NULL)
+        return true
+    }
+
+    /**
+     * Marks the schema as modified, which adding, deleting or moving a card type requires.
+     *
+     * @return false if this would require a full sync, which the user should confirm first: call
+     * [confirmFullSync] if they do
+     */
+    suspend fun tryModifySchema(): Boolean =
+        withCol {
+            try {
+                modSchema(check = true)
+                true
+            } catch (e: ConfirmModSchemaException) {
+                e.log()
+                false
+            }
+        }
+
+    /** Marks the schema as modified once the user has accepted a full sync. @see tryModifySchema */
+    suspend fun confirmFullSync() = withCol { modSchema(check = false) }
+
+    /**
+     * The note to preview the card types with: [noteId] if provided, otherwise an empty note of
+     * the note type, as it is before any changes.
+     */
+    suspend fun previewNote(noteId: NoteId?): Note {
+        val noteTypeId = requireNotetype().noteTypeId
+        return withCol { noteId?.let { getNote(it) } ?: Note.fromNotetypeId(this, noteTypeId) }
+    }
+
+    /** The stock note types which the note type can be restored to, with their names. */
+    suspend fun stockNotetypes(): List<Pair<StockNotetype.Kind, String>> {
+        val kinds = getStockNotetypeKinds()
+        return withCol { kinds.map { it to getStockNotetype(it).name } }
+    }
 
     private fun requireNotetype() = checkNotNull(tempNoteType) { "the note type is not loaded" }
 

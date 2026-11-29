@@ -2,9 +2,12 @@
 
 package com.ichi2.anki
 
+import android.content.Intent
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.ichi2.anki.CardTemplateEditorViewModel.DeletionCheck
 import com.ichi2.anki.CollectionManager.TR
+import com.ichi2.anki.model.SelectableDeck
+import com.ichi2.anki.notetype.CardTypeName
 import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.test.assertEquals
@@ -243,4 +246,81 @@ class CardTemplateEditorViewModelTest : RobolectricTest() {
         assertFalse(viewModel.hasChanges())
         assertEquals(CardTemplateEditorState.Finished, viewModel.state.value)
     }
+
+    @Test
+    fun `renaming and the browser appearance change the card type`() {
+        val viewModel = CardTemplateEditorViewModel()
+        val edited = viewModel.loadNotetype { col.notetypes.basicAndReversed }
+        val appearance =
+            Intent()
+                .putExtra(CardTemplateBrowserAppearanceEditor.EXTRA_QUESTION_FORMAT, "{{Back}}")
+                .putExtra(CardTemplateBrowserAppearanceEditor.EXTRA_ANSWER_FORMAT, "{{Front}}")
+
+        viewModel.renameTemplate(1, CardTypeName.fromString("Reverse"))
+        viewModel.updateBrowserAppearance(1, CardTemplateBrowserAppearanceEditor.Result.fromIntent(appearance)!!)
+
+        val template = edited.getTemplate(1)
+        assertEquals("Reverse", template.name)
+        assertEquals("{{Back}}", template.bqfmt)
+        assertEquals("{{Front}}", template.bafmt)
+        assertTrue(viewModel.hasChanges())
+    }
+
+    @Test
+    fun `the deck override can be set and removed`() =
+        runTest {
+            val deckId = addDeck("Override")
+            val viewModel = CardTemplateEditorViewModel()
+            val edited = viewModel.loadNotetype { col.notetypes.basicAndReversed }
+
+            assertTrue(viewModel.setDeckOverride(1, SelectableDeck.Deck(deckId, "Override")))
+            assertEquals(deckId, edited.getTemplate(1).jsonObject.getLong("did"))
+
+            assertTrue(viewModel.setDeckOverride(1, null))
+            assertTrue(edited.getTemplate(1).jsonObject.isNull("did"))
+        }
+
+    @Test
+    fun `the deck override can't be a filtered deck or set on a cloze note type`() =
+        runTest {
+            val filteredDeckId = addDynamicDeck("Filtered")
+            val viewModel = CardTemplateEditorViewModel()
+            val edited = viewModel.loadNotetype { col.notetypes.basic }
+
+            assertFalse(viewModel.setDeckOverride(0, SelectableDeck.Deck(filteredDeckId, "Filtered")))
+            assertTrue(edited.getTemplate(0).jsonObject.isNull("did"), "a filtered deck is not set")
+
+            val cloze = CardTemplateEditorViewModel()
+            cloze.loadNotetype { col.notetypes.cloze }
+            assertFalse(cloze.setDeckOverride(0, null), "cloze note types have no deck override")
+        }
+
+    @Test
+    fun `a synced collection needs the full sync to be confirmed`() =
+        runTest {
+            // Align the schema timestamp with the mock clock before simulating a completed sync.
+            col.setSchemaModified()
+            col.db.execute("update col set ls = scm")
+            val viewModel = CardTemplateEditorViewModel()
+
+            assertFalse(viewModel.tryModifySchema(), "the user must confirm the full sync")
+            assertFalse(col.schemaChanged(), "the schema is unchanged until confirmed")
+
+            viewModel.confirmFullSync()
+            assertTrue(col.schemaChanged())
+            assertTrue(viewModel.tryModifySchema(), "a full sync is already required")
+        }
+
+    @Test
+    fun `previews use the provided note or an empty note`() =
+        runTest {
+            val note = addBasicNote("front", "back")
+            val viewModel = CardTemplateEditorViewModel()
+            viewModel.loadNotetype { col.notetypes.basic }
+
+            assertEquals(note.id, viewModel.previewNote(note.id).id)
+            val empty = viewModel.previewNote(null)
+            assertEquals(col.notetypes.basic.id, empty.noteTypeId)
+            assertTrue(empty.fields.all { it.isEmpty() }, "the note is empty")
+        }
 }
