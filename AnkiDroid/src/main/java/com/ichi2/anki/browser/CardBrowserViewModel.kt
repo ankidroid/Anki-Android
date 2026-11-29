@@ -154,6 +154,13 @@ class CardBrowserViewModel(
      */
     private var successfulSearchDb: DB? = null
 
+    /**
+     * The database the backend's active columns were last set on.
+     *
+     * The backend loses them when the collection is closed, which [transformBrowserRow] requires
+     */
+    private var activeColumnsDb: DB? = null
+
     private class PendingSearchSuccess(
         val request: SearchRequest,
         val callback: () -> Unit,
@@ -732,7 +739,10 @@ class CardBrowserViewModel(
     /** Handles an update of the visible columns */
     private suspend fun updateActiveColumns(columns: BrowserColumnCollection) {
         Timber.d("updating active columns")
-        withCol { backend.setActiveBrowserColumns(columns.backendKeys) }
+        withCol {
+            backend.setActiveBrowserColumns(columns.backendKeys)
+            activeColumnsDb = db
+        }
         flowOfActiveColumns.update { columns }
     }
 
@@ -1579,7 +1589,15 @@ class CardBrowserViewModel(
                         }
                     },
                 ) {
-                    val (searchDb, searchString) = withCol { db to searchRequest.toSearchString().getOrThrow() }
+                    val (searchDb, searchString) =
+                        withCol {
+                            // An import or full sync reopens the database without the columns.
+                            if (db !== activeColumnsDb) {
+                                backend.setActiveBrowserColumns(flowOfActiveColumns.value.backendKeys)
+                                activeColumnsDb = db
+                            }
+                            db to searchRequest.toSearchString().getOrThrow()
+                        }
                     flowOfSearchState.emit(SearchState.Searching)
                     val sortOrder = SortType.buildSortOrder()
                     Timber.d("performing search: '%s'; order: %s", searchString, sortOrder)

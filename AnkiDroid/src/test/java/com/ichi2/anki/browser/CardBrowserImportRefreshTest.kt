@@ -98,6 +98,41 @@ class CardBrowserImportRefreshTest : RobolectricTest() {
             assertEquals(listOf(downloadedCard), cards.toList())
         }
 
+    /**
+     * Regression test: after an import, Browse listed the imported rows but rendered each one as
+     * an error.
+     *
+     * The backend keeps the active browser columns as state of the open collection, so they are
+     * lost when the collection is closed and opened again. Rendering a row
+     * ([CardBrowserViewModel.transformBrowserRow]) then threw "Active browser columns not set.",
+     * which the adapter showed in every cell of a row styled as deleted.
+     *
+     * Correct behavior: the search sets the columns again on the new database, so each row
+     * renders with one cell per active column.
+     */
+    @Test
+    fun `rows of an imported collection render their columns`() =
+        runCardBrowserViewModelTest {
+            // Same setup as the import test above: the card exists only in the imported package.
+            val note = addBasicNote()
+            val importedCard = CardOrNoteId(note.firstCard().id)
+            val backup = createBackup()
+            col.removeNotes(noteIds = listOf(note.id))
+            // The columns were set on the original database when the ViewModel initialised.
+            setSelectedDeck(SelectableDeck.AllDecks)
+            searchJob?.join()
+
+            // Closing the collection for the import drops the backend's active columns.
+            CollectionManager.importColpkg(backup.path)
+            setSelectedDeck(SelectableDeck.AllDecks)
+            searchJob?.join()
+            assertEquals(listOf(importedCard), cards.toList())
+
+            // Fails before the fix: browserRowForId throws "Active browser columns not set."
+            val (row, _) = transformBrowserRow(cards.single())
+            assertEquals(activeColumns.size, row.cellsCount)
+        }
+
     private fun createBackup(): File {
         val backupDirectory = tempFolder.newFolder("backups")
         assertTrue(col.createBackup(backupDirectory.path, force = true, waitForCompletion = true))
