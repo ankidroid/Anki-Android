@@ -171,6 +171,8 @@ open class RobolectricTest(
 
         WorkManagerTestInitHelper.initializeTestWorkManager(targetContext, config)
 
+        awaitStartupDayRollover()
+
         CollectionManager.closeCollectionBlocking()
 
         if (loadBackend) setupBackend()
@@ -188,6 +190,11 @@ open class RobolectricTest(
         grantPermissions(Manifest.permission.INTERNET)
 
         AdaptionUtil.resetWebBrowserAvailabilityCacheForTests()
+    }
+
+    private fun awaitStartupDayRollover() {
+        val app = targetContext as? AnkiDroidApp ?: return
+        runBlocking { app.startupDayRolloverJob?.join() }
     }
 
     @After
