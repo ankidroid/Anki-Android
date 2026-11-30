@@ -36,7 +36,11 @@ class BrowserOptionsRepository(
     val defaultBrowserSearch: StateFlow<String>
         field = MutableStateFlow("")
 
-    /** Reads persisted values into the flows. Call once during ViewModel init. */
+    /**
+     * Reads persisted values into the flows.
+     *
+     * Call again after the collection may have been replaced, for example by an import.
+     */
     suspend fun load() =
         collectionOptionsMutex.withLock {
             val (mode, ignoreAccents, defaultSearch) =

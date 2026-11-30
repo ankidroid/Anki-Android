@@ -1567,6 +1567,7 @@ class CardBrowserViewModel(
                         }
                     },
                 ) {
+                    reloadBrowserOptions()
                     val searchString = withCol { searchRequest.toSearchString().getOrThrow() }
                     flowOfSearchState.emit(SearchState.Searching)
                     val sortOrder = SortType.buildSortOrder()
@@ -1613,6 +1614,21 @@ class CardBrowserViewModel(
     }
 
     private fun refreshSearch() = launchSearchForCards()
+
+    /**
+     * Re-reads the options stored in the collection, which an import may have replaced.
+     *
+     * The backend renders rows using the collection's cards/notes mode, so the search must use it.
+     * A change of mode also searches again, see [performSearchFlow].
+     */
+    private suspend fun reloadBrowserOptions() {
+        val previousMode = cardsOrNotes
+        browserOptionsRepository.load()
+        if (cardsOrNotes != previousMode) {
+            Timber.i("cards/notes mode changed in the collection: %s", cardsOrNotes)
+            refreshSortState()
+        }
+    }
 
     /** Refreshes edits which use the result count as their feedback. */
     private fun refreshAfterEdit(changes: OpChanges) {
