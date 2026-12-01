@@ -13,6 +13,7 @@ import com.ichi2.anki.libanki.testutils.ext.newNote
 import net.ankiweb.rsdroid.exceptions.BackendInvalidInputException
 import org.hamcrest.MatcherAssert.assertThat
 import org.hamcrest.Matchers
+import org.hamcrest.Matchers.containsInAnyOrder
 import org.hamcrest.Matchers.equalTo
 import org.hamcrest.Matchers.hasSize
 import org.hamcrest.Matchers.not
@@ -391,6 +392,38 @@ class CollectionTest : InMemoryAnkiTest() {
         assertFalse(
             "hasChanges() should return false for a default (all false) OpChanges instance",
             col.opMadeChanges(changes),
+        )
+    }
+
+    @Test
+    fun `tagsOfNotes deduplicates tags that differ only in case`() {
+        val tag = "a"
+        val otherTag = "b"
+        val firstNoteTags = listOf(tag.uppercase())
+        val secondNoteTags = listOf(tag, otherTag)
+        val first = col.newNote().also { col.addNote(it) }
+        val second = col.newNote().also { col.addNote(it) }
+
+        fun setTags(
+            noteId: NoteId,
+            tags: List<String>,
+        ) = col.db.execute(
+            sql = "UPDATE Notes SET Tags = ? WHERE Id = ?",
+            col.tags.join(tags),
+            noteId,
+        )
+        setTags(
+            noteId = first.id,
+            tags = firstNoteTags,
+        )
+        setTags(
+            noteId = second.id,
+            tags = secondNoteTags,
+        )
+        val tags = col.tagsOfNotes(noteIds = listOf(first.id, second.id))
+        assertThat(
+            tags.map { it.lowercase() },
+            containsInAnyOrder(tag, otherTag),
         )
     }
 }

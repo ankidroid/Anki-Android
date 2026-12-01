@@ -145,4 +145,30 @@ class TagsDialogViewModelTest : JvmTest() {
             // implies unchecked = allTags
             assertTrue(tags.copyOfAllTagList().isNotEmpty())
         }
+
+    @Test
+    fun `a scope excludes tags of notes outside it`() =
+        runTest(testDispatcher) {
+            val scopeSearch = "tag:b"
+            val tagsInScope = listOf("a", "b", "c", "d")
+            val tags =
+                TagsDialogViewModel(
+                    scopeSearch = scopeSearch,
+                ).tags.await()
+            assertEquals(tagsInScope, tags.copyOfAllTagList().sorted())
+        }
+
+    @Test
+    fun `a checked tag outside the scope is still listed`() =
+        runTest(testDispatcher) {
+            val scopeSearch = "tag:a"
+            val tagOutsideScope = "d"
+            val tags =
+                TagsDialogViewModel(
+                    checkedTags = listOf(tagOutsideScope),
+                    scopeSearch = scopeSearch,
+                ).tags.await()
+            assertTrue(tags.copyOfAllTagList().contains(tagOutsideScope))
+            assertTrue(tags.isChecked(tagOutsideScope))
+        }
 }
