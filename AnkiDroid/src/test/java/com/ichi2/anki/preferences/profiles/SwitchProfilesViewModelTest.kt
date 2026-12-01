@@ -182,6 +182,39 @@ class SwitchProfilesViewModelTest {
     }
 
     @Test
+    fun `a rename to a name another screen just took keeps the dialog open instead of crashing`() {
+        createProfile("Work")
+        val personal = createProfile("Personal")
+        val firstScreen = viewModel()
+        val secondScreen = viewModel()
+        firstScreen.showRenameProfileDialog(firstScreen.profiles.value.single { it.id == personal })
+        secondScreen.showRenameProfileDialog(secondScreen.profiles.value.single { it.name == "Work" })
+        secondScreen.renameProfile(nameOf("Archive"))
+
+        // The first screen's list predates "Archive", so its dialog accepted the name
+        firstScreen.renameProfile(nameOf("archive"))
+
+        assertEquals("Personal", profileManager.getAllProfiles()[personal]?.displayName?.value)
+        assertEquals(personal, firstScreen.profileBeingRenamed.value?.id, "the dialog stays open to show the name is taken")
+        assertEquals(listOf("Archive", "Default", "Personal"), firstScreen.profiles.value.map { it.name })
+    }
+
+    @Test
+    fun `adding a name another screen just took keeps the dialog open instead of crashing`() {
+        val firstScreen = viewModel()
+        val secondScreen = viewModel()
+        firstScreen.showAddProfileDialog()
+        secondScreen.addProfile(nameOf("Work"))
+
+        // The first screen's list predates "Work", so its dialog accepted the name
+        firstScreen.addProfile(nameOf("Work"))
+
+        assertEquals(1, profileManager.getAllProfiles().values.count { it.displayName.value == "Work" })
+        assertTrue("the dialog stays open to show the name is taken", firstScreen.isAddProfileDialogVisible.value)
+        assertEquals(listOf("Default", "Work"), firstScreen.profiles.value.map { it.name })
+    }
+
+    @Test
     fun `tapping another profile asks before switching to it`() {
         createProfile("Work")
         val viewModel = viewModel()
