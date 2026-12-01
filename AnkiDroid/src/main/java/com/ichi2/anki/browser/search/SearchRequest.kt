@@ -87,10 +87,9 @@ private fun DeckNameId.toSearchNode(): SearchNode {
     }
 }
 
-suspend fun SearchRequest.toTagScopeSearch(): String? =
-    withCol {
-        copyFilters { it.copy(tags = emptyList()) }
-            .toSearchString()
-            .getOrNull()
-            ?.value
-    }
+suspend fun SearchRequest.toTagScopeSearch(): String? {
+    val scope = copyFilters { it.copy(tags = emptyList()) }
+    val matchesEverything = scope.query.isBlank() && scope.filters.activeFilters.isEmpty()
+    if (matchesEverything) return null
+    return withCol { scope.toSearchString().getOrNull()?.value }
+}
