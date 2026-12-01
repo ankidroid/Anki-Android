@@ -26,6 +26,7 @@ import com.ichi2.anki.exception.UserSubmittedException
 import com.ichi2.anki.servicelayer.ThrowableFilterService
 import com.ichi2.utils.WebViewDebugging.setDataDirectorySuffix
 import org.acra.ACRA
+import org.acra.ErrorReporter
 import org.acra.ReportField
 import org.acra.config.CoreConfigurationBuilder
 import org.acra.config.DialogConfigurationBuilder
@@ -65,6 +66,7 @@ private object AcraCrashReporter : CrashReporter {
     lateinit var acraCoreConfigBuilder: CoreConfigurationBuilder
         private set
     private lateinit var application: Application
+    private val reporters = mutableListOf<ErrorReporter>()
     private const val WEBVIEW_VER_NAME = "WEBVIEW_VER_NAME"
     private const val MIN_INTERVAL_MS = 60000
     private const val EXCEPTION_MESSAGE = "Exception report sent by user manually. See: 'Comment/USER_COMMENT'"
@@ -142,6 +144,7 @@ private object AcraCrashReporter : CrashReporter {
                         .build(),
                 )
         ACRA.init(application, builder)
+        reporters += ACRA.errorReporter
         acraCoreConfigBuilder = builder
         fetchWebViewInformation().let {
             ACRA.errorReporter.putCustomData(WEBVIEW_VER_NAME, it[WEBVIEW_VER_NAME] ?: "")
@@ -189,6 +192,7 @@ private object AcraCrashReporter : CrashReporter {
             // Set the ACRA disable value
             if (value == FEEDBACK_REPORT_NEVER) {
                 putBoolean(ACRA.PREF_DISABLE_ACRA, true)
+                reporters.forEach { it.setEnabled(false) }
             } else {
                 putBoolean(ACRA.PREF_DISABLE_ACRA, false)
                 // Switch between auto-report via toast and manual report via dialog
