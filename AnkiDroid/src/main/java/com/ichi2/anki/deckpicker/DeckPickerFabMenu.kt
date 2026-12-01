@@ -156,12 +156,12 @@ fun DeckPickerFabMenu(
 
             val cornerRadius by animateDpAsState(
                 targetValue = if (expanded) 28.dp else 16.dp,
-                animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing),
+                animationSpec = tween(durationMillis = 100, easing = FastOutSlowInEasing),
                 label = "fab_corner_radius",
             )
             val iconRotation by animateFloatAsState(
                 targetValue = if (expanded) 45f else 0f,
-                animationSpec = tween(durationMillis = 250, easing = FastOutSlowInEasing),
+                animationSpec = tween(durationMillis = 100, easing = FastOutSlowInEasing),
                 label = "fab_icon_rotation",
             )
 
@@ -198,8 +198,8 @@ private fun StaggeredFabMenuItem(
     totalItems: Int = 4,
     content: @Composable () -> Unit,
 ) {
-    val enterDelay = indexFromBottom * 40
-    val exitDelay = (totalItems - 1 - indexFromBottom) * 30
+    val enterDelay = indexFromBottom * 12
+    val exitDelay = (totalItems - 1 - indexFromBottom) * 10
 
     AnimatedVisibility(
         visible = visible,
@@ -207,7 +207,7 @@ private fun StaggeredFabMenuItem(
             fadeIn(
                 animationSpec =
                     tween(
-                        durationMillis = 200,
+                        durationMillis = 80,
                         delayMillis = enterDelay,
                         easing = FastOutSlowInEasing,
                     ),
@@ -216,7 +216,7 @@ private fun StaggeredFabMenuItem(
                     initialOffsetX = { fullWidth -> fullWidth * 2 / 3 },
                     animationSpec =
                         tween(
-                            durationMillis = 250,
+                            durationMillis = 100,
                             delayMillis = enterDelay,
                             easing = FastOutSlowInEasing,
                         ),
@@ -225,7 +225,7 @@ private fun StaggeredFabMenuItem(
             fadeOut(
                 animationSpec =
                     tween(
-                        durationMillis = 150,
+                        durationMillis = 75,
                         delayMillis = exitDelay,
                         easing = FastOutSlowInEasing,
                     ),
@@ -234,7 +234,7 @@ private fun StaggeredFabMenuItem(
                     targetOffsetX = { fullWidth -> fullWidth * 2 / 3 },
                     animationSpec =
                         tween(
-                            durationMillis = 150,
+                            durationMillis = 75,
                             delayMillis = exitDelay,
                             easing = FastOutSlowInEasing,
                         ),
@@ -258,8 +258,7 @@ private fun DeckPickerFabMenuItem(
         onClick = onClick,
         shape = CircleShape,
         color = MaterialTheme.colorScheme.secondaryContainer,
-        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-        shadowElevation = 3.dp,
+        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = modifier.height(56.dp),
     ) {
         Row(
