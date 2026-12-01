@@ -16,6 +16,7 @@ import android.os.Message
 import android.os.ParcelFileDescriptor
 import android.provider.OpenableColumns
 import android.view.ContentInfo
+import android.webkit.WebView
 import androidx.annotation.RequiresApi
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.edit
@@ -25,7 +26,9 @@ import androidx.core.view.ViewCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
 import anki.generic.Empty
+import anki.import_export.CsvMetadata
 import anki.import_export.ImportAnkiPackageOptions
+import anki.import_export.csvMetadataRequest
 import anki.import_export.exportAnkiPackageOptions
 import anki.import_export.exportLimit
 import anki.import_export.importAnkiPackageRequest
@@ -34,6 +37,7 @@ import com.ichi2.anki.dialogs.DialogHandler
 import com.ichi2.anki.dialogs.DialogHandlerMessage
 import com.ichi2.anki.dialogs.ImportDialog
 import com.ichi2.anki.pages.CsvImporter
+import com.ichi2.anki.pages.PostRequestUri
 import com.ichi2.utils.ImportResolution
 import com.ichi2.utils.ImportResult
 import com.ichi2.utils.ImportUtils
@@ -428,6 +432,30 @@ class ImportRoutingTest : RobolectricTest() {
             assertTrue(dialog.isShowing)
             assertFalse(activity.isFinishing)
             assertNull(shadowOf(activity).nextStartedActivity)
+        }
+
+    @Test
+    fun `CSV importer page keeps a filename containing a hash character`() =
+        runTest {
+            // A raw '#' in the page URL starts a fragment, truncating the path the page reads.
+            val source = tempFolder.newFile("notes#v2.csv").apply { writeText("front,back\n") }
+            val activity = launchTextImport(source)
+            val intent = assertNotNull(shadowOf(activity).nextStartedActivity)
+            val importer = startActivityNormallyOpenCollectionWithIntent(SingleFragmentActivity::class.java, intent)
+            val page = assertIs<CsvImporter>(importer.fragment)
+            val webView = assertIs<WebView>(page.webViewLayout.getChildAt(0))
+
+            // The page takes the file path from the decoded URL path.
+            val route = assertNotNull(shadowOf(webView).lastLoadedUrl).toUri()
+            val path = assertNotNull(route.path).removePrefix("/import-csv")
+            assertEquals(File(targetContext.cacheDir, source.name).absolutePath, path)
+
+            val response =
+                page.handlePostRequest(
+                    PostRequestUri("/_anki/getCsvMetadata"),
+                    csvMetadataRequest { this.path = path }.toByteArray(),
+                )
+            assertEquals("front", CsvMetadata.parseFrom(response).getPreview(0).getVals(0))
         }
 
     private fun selectTextFile(

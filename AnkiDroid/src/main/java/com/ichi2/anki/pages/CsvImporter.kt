@@ -4,6 +4,7 @@ package com.ichi2.anki.pages
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.view.View
 import android.webkit.WebView
@@ -20,7 +21,8 @@ import com.ichi2.anki.hideShowButtonCss
 class CsvImporter : PageFragment() {
     override val pagePath: String by lazy {
         val filePath = requireArguments().getString(ARG_FILE_PATH)
-        "import-csv$filePath"
+        // The page decodes its route: encode characters such as '#' which would end the path
+        "import-csv${Uri.encode(filePath, "/")}"
     }
 
     /** Replaced on each page load: a recreated WebView reloads the page, which may start another import */
