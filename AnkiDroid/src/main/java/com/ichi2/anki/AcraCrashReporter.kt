@@ -355,6 +355,7 @@ private object AcraCrashReporter : CrashReporter {
             val sendStatus = sendReportFor(ankiActivity)
             dialogEnabled = false
             createAcraCoreConfigBuilder()
+            reporters.forEach { it.setEnabled(false) }
             preferences.edit { putBoolean(ACRA.PREF_DISABLE_ACRA, true) }
             sendStatus
         } else {
