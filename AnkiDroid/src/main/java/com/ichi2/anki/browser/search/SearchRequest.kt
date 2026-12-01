@@ -87,10 +87,10 @@ private fun DeckNameId.toSearchNode(): SearchNode {
     }
 }
 
-suspend fun SearchRequest.toTagScopeSearch(): String =
+suspend fun SearchRequest.toTagScopeSearch(): String? =
     withCol {
         copyFilters { it.copy(tags = emptyList()) }
             .toSearchString()
-            .getOrThrow()
-            .value
+            .getOrNull()
+            ?.value
     }
