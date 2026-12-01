@@ -7,6 +7,7 @@ import com.ichi2.anki.gradle.WriteReleaseMetadata
 import com.ichi2.anki.gradle.isCoverageEnabled
 import java.io.ByteArrayOutputStream
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneOffset
 import java.util.Locale
 import java.util.Properties
@@ -79,7 +80,7 @@ val gitCommitHash =
  * - -PbuildTime=<epoch millis> # example: 1776422957000
  * - SOURCE_DATE_EPOCH, in epoch seconds, which reproducible builds set to the commit time
  *   (https://reproducible-builds.org/specs/source-date-epoch/)
- * - the start of today in UTC, so that builds on the same day match in any time zone
+ * - noon on today's UTC date, so builds match across time zones and show that date in most of them
  *
  * This value is captured in the configuration cache, so it can be stale when the cache is reused.
  */
@@ -94,8 +95,8 @@ val buildTimeMillis =
             providers.provider {
                 LocalDate
                     .now(ZoneOffset.UTC)
-                    .atStartOfDay(ZoneOffset.UTC)
-                    .toInstant()
+                    .atTime(LocalTime.NOON)
+                    .toInstant(ZoneOffset.UTC)
                     .toEpochMilli()
                     .toString()
             },
