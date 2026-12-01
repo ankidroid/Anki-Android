@@ -200,7 +200,6 @@ private object AcraCrashReporter : CrashReporter {
                     dialogEnabled = false
                     toastText = ToastType.AUTO_TOAST.getToastMessage(application)
                 } else if (value == FEEDBACK_REPORT_ASK) {
-                    createAcraCoreConfigBuilder()
                     dialogEnabled = true
                     toastText = ToastType.MANUAL_TOAST.getToastMessage(application)
                 }
