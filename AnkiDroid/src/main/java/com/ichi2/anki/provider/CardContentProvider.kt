@@ -1385,7 +1385,7 @@ class CardContentProvider : ContentProvider() {
                 }
                 FlashCardsContract.Deck.DECK_DYN -> rb.add(col.decks.isFiltered(id))
                 FlashCardsContract.Deck.DECK_DESC -> {
-                    val desc = col.decks.current().description
+                    val desc = col.decks.getLegacy(id)?.description
                     rb.add(desc)
                 }
             }

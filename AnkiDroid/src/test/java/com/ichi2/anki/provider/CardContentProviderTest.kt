@@ -82,4 +82,32 @@ class CardContentProviderTest : RobolectricTest() {
             assertEquals(1, cursor.count)
         }
     }
+
+    @Test
+    fun `each deck returns its own description`() {
+        val deckA = addDeck("Deck A")
+        val deckB = addDeck("Deck B")
+        setDescription(deckA, "description A")
+        setDescription(deckB, "description B")
+        setDescription(col.decks.selected(), "selected deck description")
+
+        val descriptions = mutableMapOf<Long, String?>()
+        val uri = "content://$authority/decks".toUri()
+        val columns = arrayOf(FlashCardsContract.Deck.DECK_ID, FlashCardsContract.Deck.DECK_DESC)
+        assertNotNull(provider.query(uri, columns, null, null, null)).use { cursor ->
+            while (cursor.moveToNext()) descriptions[cursor.getLong(0)] = cursor.getString(1)
+        }
+
+        assertEquals("description A", descriptions[deckA])
+        assertEquals("description B", descriptions[deckB])
+    }
+
+    private fun setDescription(
+        deckId: Long,
+        description: String,
+    ) {
+        val deck = assertNotNull(col.decks.getLegacy(deckId))
+        deck.description = description
+        col.decks.save(deck)
+    }
 }
