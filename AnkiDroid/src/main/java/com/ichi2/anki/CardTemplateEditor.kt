@@ -1122,21 +1122,27 @@ open class CardTemplateEditor : AnkiActivity(R.layout.activity_card_template_edi
                     return@launch
                 }
 
-                if (deletionWouldOrphanNote(tempModel, ordinal)) {
-                    showOrphanNoteDialog()
-                    return@launch
-                }
-
                 // Show confirmation dialog
-                val numAffectedCards =
-                    if (!CardTemplateNotetype.isOrdinalPendingAdd(tempModel, ordinal)) {
-                        Timber.d("Ordinal is not a pending add, so we'll get the current card count for confirmation")
-                        withCol { notetypes.tmplUseCount(tempModel.notetype, tempModel.getOriginalOrdinal(ordinal)!!) }
-                    } else {
-                        0
-                    }
+                val numAffectedCards = countCardsDeletedBy(tempModel, ordinal) ?: return@launch
                 confirmDeleteCards(template, tempModel.notetype, numAffectedCards)
             }
+        }
+
+        /**
+         * @return the number of cards deleting the template at [ordinal] would delete,
+         * or `null` if the deletion would orphan a note, in which case the user has been told
+         */
+        private suspend fun countCardsDeletedBy(
+            tempModel: CardTemplateNotetype,
+            ordinal: Int,
+        ): Int? {
+            if (deletionWouldOrphanNote(tempModel, ordinal)) {
+                showOrphanNoteDialog()
+                return null
+            }
+            if (CardTemplateNotetype.isOrdinalPendingAdd(tempModel, ordinal)) return 0
+            Timber.d("Ordinal is not a pending add, so we'll get the current card count for confirmation")
+            return withCol { notetypes.tmplUseCount(tempModel.notetype, tempModel.getOriginalOrdinal(ordinal)!!) }
         }
 
         /* showOrphanNoteDialog shows a AlertDialog if the deletionWouldOrphanNote returns true
@@ -1557,7 +1563,21 @@ open class CardTemplateEditor : AnkiActivity(R.layout.activity_card_template_edi
             )
 
             val deleteCard = Runnable { deleteTemplate(tmpl, notetype) }
-            val confirm = Runnable { executeWithSyncCheck(deleteCard) }
+            // The notes may have changed while the warning was shown
+            val warningIsCurrent =
+                suspend {
+                    val tempModel = templateEditor.tempNoteType!!
+                    when (val currentCount = countCardsDeletedBy(tempModel, tmpl.ord)) {
+                        null -> false
+                        numAffectedCards -> true
+                        else -> {
+                            Timber.i("Card count changed from %d to %d; warning again", numAffectedCards, currentCount)
+                            confirmDeleteCards(tmpl, notetype, currentCount)
+                            false
+                        }
+                    }
+                }
+            val confirm = Runnable { executeWithSyncCheck(deleteCard, warningIsCurrent) }
             d.setConfirm(confirm)
             templateEditor.showDialogFragment(d)
         }
@@ -1588,7 +1608,19 @@ open class CardTemplateEditor : AnkiActivity(R.layout.activity_card_template_edi
             )
 
             val addCard = Runnable { addNewTemplate(notetype, newTemplate) }
-            val confirm = Runnable { executeWithSyncCheck(addCard) }
+            // The notes may have changed while the warning was shown
+            val warningIsCurrent =
+                suspend {
+                    val currentCount = withCol { countCardsCreatedBy(notetype, newTemplate) }
+                    if (currentCount == numAffectedCards) {
+                        true
+                    } else {
+                        Timber.i("Card count changed from %d to %d; warning again", numAffectedCards, currentCount)
+                        confirmAddCards(notetype, newTemplate, currentCount)
+                        false
+                    }
+                }
+            val confirm = Runnable { executeWithSyncCheck(addCard, warningIsCurrent) }
             d.setConfirm(confirm)
             templateEditor.showDialogFragment(d)
         }
@@ -1604,28 +1636,42 @@ open class CardTemplateEditor : AnkiActivity(R.layout.activity_card_template_edi
          * to change or be deleted.
          *
          * @param schemaChangingAction The action to execute (adding / removing card)
+         * @param warningIsCurrent if provided, checked before each confirmation is acted on. Returns `false`
+         * if the warning shown to the user is outdated, having shown the user a new one
          */
-        private fun executeWithSyncCheck(schemaChangingAction: Runnable) {
-            try {
-                templateEditor.getColUnsafe.modSchema(check = true)
-                schemaChangingAction.run()
-                templateEditor.updateDiscardChangesCallback()
-                templateEditor.loadTemplatePreviewerFragmentIfFragmented()
-            } catch (e: ConfirmModSchemaException) {
-                e.log()
-                val d = ConfirmationDialog()
-                d.setArgs(resources.getString(CommonString.full_sync_confirmation))
-                val confirm =
-                    Runnable {
-                        templateEditor.getColUnsafe.modSchema(check = false)
-                        schemaChangingAction.run()
-                        templateEditor.updateDiscardChangesCallback()
-                        templateEditor.dismissAllDialogFragments()
-                    }
-                val cancel = Runnable { templateEditor.dismissAllDialogFragments() }
-                d.setConfirm(confirm)
-                d.setCancel(cancel)
-                templateEditor.showDialogFragment(d)
+        private fun executeWithSyncCheck(
+            schemaChangingAction: Runnable,
+            warningIsCurrent: (suspend () -> Boolean)? = null,
+        ) {
+            fun ifWarningIsCurrent(block: () -> Unit) {
+                if (warningIsCurrent == null) return block()
+                launchCatchingTask { if (warningIsCurrent()) block() }
+            }
+
+            ifWarningIsCurrent {
+                try {
+                    templateEditor.getColUnsafe.modSchema(check = true)
+                    schemaChangingAction.run()
+                    templateEditor.updateDiscardChangesCallback()
+                    templateEditor.loadTemplatePreviewerFragmentIfFragmented()
+                } catch (e: ConfirmModSchemaException) {
+                    e.log()
+                    val d = ConfirmationDialog()
+                    d.setArgs(resources.getString(CommonString.full_sync_confirmation))
+                    val confirm =
+                        Runnable {
+                            ifWarningIsCurrent {
+                                templateEditor.getColUnsafe.modSchema(check = false)
+                                schemaChangingAction.run()
+                                templateEditor.updateDiscardChangesCallback()
+                                templateEditor.dismissAllDialogFragments()
+                            }
+                        }
+                    val cancel = Runnable { templateEditor.dismissAllDialogFragments() }
+                    d.setConfirm(confirm)
+                    d.setCancel(cancel)
+                    templateEditor.showDialogFragment(d)
+                }
             }
         }
 
