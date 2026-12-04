@@ -218,18 +218,28 @@ class CardBrowserViewModel(
     val cardsOrNotes: CardsOrNotes get() = flowOfCardsOrNotes.value
 
     /**
+     * The [paneRow] hidden by a search with no results, restored if a later search returns it.
+     *
+     * The hidden pane keeps its editor, so moving to another row would prompt to save
+     * unsaved edits. Issue 23784
+     */
+    private var paneRowHiddenByEmptySearch: CardOrNoteId? = null
+
+    /**
      * Ensures [paneRow] points to a row in the current [cards] list, falling back to the
      * first row when [paneRow] no longer visible.
      *
      * No-op on phones.
      */
     private fun ensurePaneRowValid() {
+        val previousRow = paneRow ?: paneRowHiddenByEmptySearch
+        paneRowHiddenByEmptySearch = previousRow.takeIf { isFragmented && cards.isEmpty() }
         paneRow =
             when {
                 !isFragmented -> null
                 cards.isEmpty() -> null
-                paneRow == null || paneRow !in cards -> cards.first()
-                else -> paneRow
+                previousRow == null || previousRow !in cards -> cards.first()
+                else -> previousRow
             }
     }
 
