@@ -37,21 +37,13 @@ class TagsDialogFactory(
         type: DialogType = DialogType.EDIT_TAGS,
         noteIds: List<NoteId> = emptyList(),
         checkedTags: ArrayList<String> = arrayListOf(),
-        scopeSearch: String? = null,
     ) {
         val existingDialog = activity.supportFragmentManager.findFragmentByTag(DIALOG_FRAGMENT_TAG)
         if (type != DialogType.CUSTOM_STUDY && existingDialog is TagsDialog && existingDialog.type == type) {
             Timber.d("Ignoring tags request (%s): dialog is already open", type)
             return
         }
-        val dialog =
-            newTagsDialog().withArguments(
-                context = activity,
-                type = type,
-                noteIds = noteIds,
-                checkedTags = checkedTags,
-                scopeSearch = scopeSearch,
-            )
+        val dialog = newTagsDialog().withArguments(activity, type, noteIds, checkedTags)
         activity.showDialogFragment(dialog)
     }
 }
