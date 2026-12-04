@@ -1861,10 +1861,15 @@ open class DeckPicker :
                 // This action on a deck should only occur when the user see the deck name very clearly,
                 // that is, when it appears in the trailing study option fragment
                 if (fragmented) {
-                    if (event.isShiftPressed) {
+                    val shownDeckId = sidePanelShownDeckId()
+                    if (event.isShiftPressed && shownDeckId != null) {
                         // Shortcut: Shift + DEL - Delete deck without confirmation dialog
                         Timber.i("Shift+DEL: Deck deck without confirmation")
-                        deleteSelectedDeck()
+                        launchCatchingTask { viewModel.deleteShownDeck(shownDeckId).join() }
+                    } else if (event.isShiftPressed) {
+                        // The side panel does not name a deck: ask instead
+                        Timber.i("Shift+DEL: no deck name shown, asking for confirmation")
+                        viewModel.requestDeleteDeckConfirmation()
                     } else {
                         // Shortcut: DEL
                         Timber.i("Delete Deck from keypress")
@@ -2268,6 +2273,14 @@ open class DeckPicker :
 
     val fragment: StudyOptionsFragment?
         get() = supportFragmentManager.findFragmentById(R.id.studyoptions_fragment) as? StudyOptionsFragment
+
+    /** The deck whose name the side panel shows, or `null` if it shows none (yet). */
+    private fun sidePanelShownDeckId(): DeckId? =
+        when (val sidePanel = supportFragmentManager.findFragmentById(R.id.studyoptions_fragment)) {
+            is StudyOptionsFragment -> sidePanel.shownDeckId
+            is ScheduleRemindersFragment -> sidePanel.shownDeckId
+            else -> null
+        }
 
     /**
      * Refresh the deck picker when the SD card is inserted.

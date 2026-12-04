@@ -306,6 +306,24 @@ class DeckPickerViewModel :
         }
 
     /**
+     * Deletes [shownDeckId] without confirmation if it is still the selected deck.
+     *
+     * Otherwise the selection changed after the user saw the deck name (e.g. a deck tap that
+     * waited on the collection), so a confirmation is requested for the selected deck instead.
+     */
+    @CheckResult
+    fun deleteShownDeck(shownDeckId: DeckId) =
+        viewModelScope.launch {
+            val selectedDeckId = withCol { decks.selected() }
+            if (selectedDeckId != shownDeckId) {
+                Timber.i("Selected deck is not the shown deck, asking for confirmation")
+                requestDeleteDeckConfirmation().join()
+                return@launch
+            }
+            deleteDeck(shownDeckId).join()
+        }
+
+    /**
      * Removes cards in [report] from the collection.
      *
      * @param report a report about the empty cards found
