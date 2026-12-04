@@ -30,11 +30,6 @@ if ! [ -f ../ankidroiddocs/changelog.asc ]; then
   exit 1
 fi
 
-# Captured once so every APK in this release reports the same BUILD_TIME
-# (consumed by AnkiDroid/build.gradle.kts via -PbuildTime).
-BUILD_TIME_MS=$(date +%s000)
-export BUILD_TIME_MS
-
 # Define the location of the manifest file
 SRC_DIR="./AnkiDroid"
 GRADLEFILE="$SRC_DIR/build.gradle.kts"
@@ -121,8 +116,15 @@ fi
 # The tag is pushed only after Play accepts, so a Play failure does not create a GitHub release.
 echo "Committing changelog and version bump via git"
 git add $GRADLEFILE $CHANGELOG
-git commit -m "Bumped version to $VERSION"
-git tag v"$VERSION"
+git commit -m "Bumped version to $VERSION" || exit 1
+git tag v"$VERSION" || exit 1
+
+# Rebuilders use the tagged commit's timestamp. The version bump above
+# creates that commit, so its timestamp is only available here.
+SOURCE_DATE_EPOCH=$(git show -s --format=%ct "v$VERSION^{commit}") || exit 1
+export SOURCE_DATE_EPOCH
+export BUILD_TIME_MS="${SOURCE_DATE_EPOCH}000"
+
 if ! git push
 then
   echo "Failed to push the version bump. Nothing was published yet."
