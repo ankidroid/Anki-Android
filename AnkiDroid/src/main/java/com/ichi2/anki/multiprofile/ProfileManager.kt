@@ -22,6 +22,7 @@ import com.ichi2.anki.common.storage.StorageDecision
 import com.ichi2.anki.common.time.TimeManager
 import com.ichi2.anki.common.time.getTimestamp
 import com.ichi2.anki.common.utils.android.SdCard
+import com.ichi2.anki.deleteApprovedCrashReports
 import com.ichi2.anki.exception.StorageAccessException
 import com.ichi2.anki.selectStoragePermissions
 import com.ichi2.anki.servicelayer.ScopedStorageService
@@ -440,6 +441,7 @@ class ProfileManager private constructor(
         } else {
             val profileDir = resolveProfileDirectory(profileId).file
             if (profileDir.exists()) {
+                deleteApprovedCrashReports(profileContext, File(profileDir, "files"))
                 val removed = profileDir.deleteRecursively()
                 Timber.d("deleteProfile: removed profile dir %s (success=%b)", profileDir, removed)
             } else {
