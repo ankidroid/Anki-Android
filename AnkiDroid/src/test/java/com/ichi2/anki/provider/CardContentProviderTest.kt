@@ -6,11 +6,14 @@ import android.content.ContentValues
 import android.os.Process
 import androidx.core.net.toUri
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import anki.scheduler.CardAnswer
 import com.ichi2.anki.BuildConfig
 import com.ichi2.anki.CollectionManager
 import com.ichi2.anki.EmptyApplicationCategory
 import com.ichi2.anki.FlashCardsContract
 import com.ichi2.anki.RobolectricTest
+import com.ichi2.anki.libanki.CardType
+import com.ichi2.anki.libanki.QueueType
 import com.ichi2.anki.libanki.Utils
 import com.ichi2.testutils.EmptyApplication
 import com.ichi2.testutils.grantPermissions
@@ -81,5 +84,28 @@ class CardContentProviderTest : RobolectricTest() {
         assertNotNull(provider.query(insertedUri, null, null, null, null)).use { cursor ->
             assertEquals(1, cursor.count)
         }
+    }
+
+    @Test
+    fun `selected deck returns its counts as learn, review, new`() {
+        col.sched.answerCard(addBasicNote().firstCard(), CardAnswer.Rating.AGAIN)
+        repeat(2) {
+            addBasicNote().firstCard().update {
+                due = col.sched.today
+                queue = QueueType.Rev
+                type = CardType.Rev
+            }
+        }
+        repeat(3) { addBasicNote() }
+
+        val uri = "content://$authority/selected_deck".toUri()
+        val columns = arrayOf(FlashCardsContract.Deck.DECK_COUNTS)
+        val counts =
+            assertNotNull(provider.query(uri, columns, null, null, null)).use { cursor ->
+                cursor.moveToFirst()
+                cursor.getString(0)
+            }
+
+        assertEquals("[1,2,3]", counts)
     }
 }
