@@ -18,6 +18,14 @@ class CardTemplateEditorViewModel : ViewModel() {
     val state: StateFlow<CardTemplateEditorState> = _state.asStateFlow()
 
     /**
+     * The query in the search bar, or null if the search bar is closed.
+     *
+     * The search bar is part of the app bar's menu, which is recreated when the user selects
+     * another card type or editor tab: this reopens it with the same query.
+     */
+    var searchQuery: String? = null
+
+    /**
      * Transitions to the Loaded state.
      * Called internally after data is successfully loaded.
      */
