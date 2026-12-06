@@ -6,8 +6,10 @@ import android.os.Bundle
 import android.os.Looper
 import android.text.style.BackgroundColorSpan
 import android.view.MenuItem
+import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import androidx.appcompat.widget.Toolbar
+import androidx.core.view.isVisible
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.ichi2.anki.dialogs.InsertFieldDialog
 import org.junit.Test
@@ -189,6 +191,103 @@ class CardTemplateEditorSearchTest : RobolectricTest() {
         advanceRobolectricLooper()
     }
 
+    @Test
+    fun `the count is hidden until a query is typed`() =
+        withTemplate("{{Front}}") {
+            searchFor("")
+
+            assertFalse(searchBar.countView.isVisible)
+            assertFalse(searchBar.previousButton.isEnabled)
+            assertFalse(searchBar.nextButton.isEnabled)
+        }
+
+    @Test
+    fun `shows the position of the selected match`() =
+        withTemplate("ab ab ab") {
+            searchFor("ab")
+
+            assertTrue(searchBar.countView.isVisible)
+            assertEquals(matchCount(1, 3), searchBar.countView.text)
+        }
+
+    @Test
+    fun `shows when nothing matches`() =
+        withTemplate("{{Front}}") {
+            searchFor("back")
+
+            assertEquals(getResourceString(CommonString.card_template_editor_search_no_results), searchBar.countView.text)
+            assertFalse(searchBar.previousButton.isEnabled)
+            assertFalse(searchBar.nextButton.isEnabled)
+        }
+
+    @Test
+    fun `next and previous select the other matches`() =
+        withTemplate("ab ab ab") {
+            searchFor("ab")
+
+            searchBar.nextButton.performClick()
+            assertEquals(3..4, editText.selectedRange)
+            assertEquals(listOf(3..4), editText.highlightedRanges)
+            assertEquals(matchCount(2, 3), searchBar.countView.text)
+
+            searchBar.previousButton.performClick()
+            assertEquals(0..1, editText.selectedRange)
+            assertEquals(matchCount(1, 3), searchBar.countView.text)
+        }
+
+    @Test
+    fun `previous is disabled on the first match and next on the last`() =
+        withTemplate("ab ab") {
+            searchFor("ab")
+            assertFalse(searchBar.previousButton.isEnabled, "previous on the first match")
+            assertTrue(searchBar.nextButton.isEnabled, "next on the first match")
+
+            searchBar.nextButton.performClick()
+            assertTrue(searchBar.previousButton.isEnabled, "previous on the last match")
+            assertFalse(searchBar.nextButton.isEnabled, "next on the last match")
+        }
+
+    @Test
+    fun `the keyboard's search key selects the next match`() =
+        withTemplate("ab ab") {
+            searchFor("ab")
+
+            searchBar.queryField.onEditorAction(EditorInfo.IME_ACTION_SEARCH)
+
+            assertEquals(3..4, editText.selectedRange)
+        }
+
+    @Test
+    fun `reopening the search hides the previous count`() =
+        withTemplate("ab ab") {
+            searchFor("ab")
+            searchItem.collapseActionView()
+            advanceRobolectricLooper()
+
+            searchItem.expandActionView()
+            advanceRobolectricLooper()
+
+            assertFalse(searchBar.countView.isVisible)
+            assertFalse(searchBar.nextButton.isEnabled)
+        }
+
+    @Test
+    fun `the app bar icons are hidden while searching`() =
+        withTemplate("{{Front}}") {
+            val icons = listOf(R.id.action_confirm, R.id.action_preview, R.id.action_card_browser_appearance)
+            searchFor("front")
+            for (id in icons) assertFalse(toolbarItem(id).isVisible, "${toolbarItem(id).title} hidden")
+
+            searchItem.collapseActionView()
+            advanceRobolectricLooper()
+            for (id in icons) assertTrue(toolbarItem(id).isVisible, "${toolbarItem(id).title} restored")
+        }
+
+    private fun matchCount(
+        position: Int,
+        count: Int,
+    ) = targetContext.getString(CommonString.card_template_editor_search_match_count, position, count)
+
     /** Opens the editor for the Basic note type, with [front] as its front template */
     private fun withTemplate(
         front: String,
@@ -211,8 +310,10 @@ class CardTemplateEditorSearchTest : RobolectricTest() {
     }
 }
 
+private fun CardTemplateEditor.toolbarItem(id: Int): MenuItem = findViewById<Toolbar>(R.id.toolbar).menu.findItem(id)
+
 val CardTemplateEditor.searchItem: MenuItem
-    get() = findViewById<Toolbar>(R.id.toolbar).menu.findItem(R.id.action_search)
+    get() = toolbarItem(R.id.action_search)
 
 val CardTemplateEditor.searchBar: TemplateSearchBar
     get() = searchItem.actionView as TemplateSearchBar
