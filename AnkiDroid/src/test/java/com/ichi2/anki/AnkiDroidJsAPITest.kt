@@ -24,6 +24,7 @@ import org.junit.Ignore
 import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 
 @RunWith(AndroidJUnit4::class)
 class AnkiDroidJsAPITest : RobolectricTest() {
@@ -539,6 +540,122 @@ class AnkiDroidJsAPITest : RobolectricTest() {
                 assertEquals(expectedTags[i], actualTags.getString(i))
             }
         }
+
+    @Test
+    fun setNoteTagsReplacesTrimmedAndHierarchicalTags() =
+        runTest {
+            val note =
+                addBasicNote("Front", "Back").update {
+                    tags = mutableListOf("initial", "old_tag")
+                }
+
+            val reviewer = startReviewer()
+            advanceRobolectricLooper()
+
+            val params =
+                setNoteTagsParams(
+                    listOf("  tag1  ", "\ttag2\t", "parent::child", "   ", "tag1"),
+                )
+            assertThat(
+                getDataFromRequest("setNoteTags", reviewer.jsApi, params),
+                equalTo(formatApiResult(true)),
+            )
+
+            assertThat(
+                col.getNote(note.id).tags,
+                equalTo(listOf("parent::child", "tag1", "tag2")),
+            )
+        }
+
+    @Test
+    fun setNoteTagsWithEmptyListClearsTags() =
+        runTest {
+            val note =
+                addBasicNote("Front", "Back").update {
+                    tags = mutableListOf("tag1", "tag2")
+                }
+
+            val reviewer = startReviewer()
+            advanceRobolectricLooper()
+
+            assertThat(
+                getDataFromRequest("setNoteTags", reviewer.jsApi, setNoteTagsParams(emptyList())),
+                equalTo(formatApiResult(true)),
+            )
+
+            assertThat(col.getNote(note.id).tags, equalTo(emptyList()))
+        }
+
+    @Test
+    fun setNoteTagsRejectsWhitespaceAndLeavesNoteUnchanged() =
+        runTest {
+            val note =
+                addBasicNote("Front", "Back").update {
+                    tags = mutableListOf("existing")
+                }
+
+            val reviewer = startReviewer()
+            advanceRobolectricLooper()
+
+            val invalidTags = listOf("tag one", "tag\tone", "tag\none", "tag\u3000one")
+            for (invalidTag in invalidTags) {
+                assertFailsWith<IllegalArgumentException> {
+                    getDataFromRequest("setNoteTags", reviewer.jsApi, setNoteTagsParams(listOf(invalidTag)))
+                }
+            }
+
+            assertThat(col.getNote(note.id).tags, equalTo(listOf("existing")))
+        }
+
+    @Test
+    fun setNoteTagsReturnsDefaultWhenInvalidOrNotInReviewer() =
+        runTest {
+            val note =
+                addBasicNote("Front", "Back").update {
+                    tags = mutableListOf("existing")
+                }
+
+            val reviewer = startReviewer()
+            advanceRobolectricLooper()
+
+            val validContract = jsApiContract(setNoteTagsParams(listOf("new_tag")))
+            val nonReviewerResponse =
+                reviewer.jsApi
+                    .handleJsApiRequest("setNoteTags", validContract, returnDefaultValues = true)
+                    .decodeToString()
+            assertThat(nonReviewerResponse, equalTo(formatApiResult(-1)))
+
+            val invalidVersionContract =
+                JSONObject()
+                    .apply {
+                        put("version", "99.0.0")
+                        put("developer", "test@example.com")
+                        put("data", setNoteTagsParams(listOf("new_tag")))
+                    }.toString()
+                    .toByteArray()
+            val invalidResponse =
+                reviewer.jsApi
+                    .handleJsApiRequest("setNoteTags", invalidVersionContract, returnDefaultValues = false)
+                    .decodeToString()
+            assertThat(
+                invalidResponse,
+                equalTo(
+                    JSONObject()
+                        .apply {
+                            put(SUCCESS_KEY, false)
+                            put(VALUE_KEY, -1)
+                        }.toString(),
+                ),
+            )
+
+            assertThat(col.getNote(note.id).tags, equalTo(listOf("existing")))
+        }
+
+    private fun setNoteTagsParams(tags: List<String>): String =
+        JSONObject()
+            .apply {
+                put("tags", JSONArray(tags))
+            }.toString()
 
     companion object {
         fun jsApiContract(data: String = ""): ByteArray =
