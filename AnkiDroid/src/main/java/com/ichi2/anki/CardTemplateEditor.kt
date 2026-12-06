@@ -12,7 +12,9 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.text.Editable
+import android.text.Spanned
 import android.text.TextWatcher
+import android.text.style.BackgroundColorSpan
 import android.view.ActionMode
 import android.view.KeyEvent
 import android.view.Menu
@@ -38,6 +40,7 @@ import androidx.core.view.WindowInsetsCompat.Type.displayCutout
 import androidx.core.view.WindowInsetsCompat.Type.ime
 import androidx.core.view.WindowInsetsCompat.Type.systemBars
 import androidx.core.view.doOnAttach
+import androidx.core.view.doOnLayout
 import androidx.core.view.isVisible
 import androidx.core.view.size
 import androidx.core.view.updatePadding
@@ -732,6 +735,25 @@ open class CardTemplateEditor : AnkiActivity(R.layout.activity_card_template_edi
         private lateinit var templateEditor: CardTemplateEditor
         lateinit var tempModel: CardTemplateNotetype
 
+        /** The search in the text being edited, or null if the search bar is closed */
+        @VisibleForTesting
+        internal var search: TemplateSearch? = null
+            private set
+
+        /** The menu item which opens the search bar, while this page provides the menu */
+        private var searchMenuItem: MenuItem? = null
+
+        /** Highlights the selected match of [search]: the selection isn't drawn while the search bar has focus */
+        private var searchHighlight: BackgroundColorSpan? = null
+
+        /** 'Back' closes the search bar rather than leaving the editor */
+        private val closeSearchCallback =
+            object : OnBackPressedCallback(false) {
+                override fun handleOnBackPressed() {
+                    searchMenuItem?.collapseActionView()
+                }
+            }
+
         override fun onViewCreated(
             view: View,
             savedInstanceState: Bundle?,
@@ -913,6 +935,8 @@ open class CardTemplateEditor : AnkiActivity(R.layout.activity_card_template_edi
                 // this is guaranteed to be non null, as we put a non null value on the other side
                 insertField(bundle.getString(InsertFieldDialog.RESULT_INSERTED_FIELD)!!)
             }
+            // added after the activity's callbacks, so it takes precedence while enabled
+            requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner, closeSearchCallback)
             setupMenu()
         }
 
@@ -1055,8 +1079,16 @@ open class CardTemplateEditor : AnkiActivity(R.layout.activity_card_template_edi
         private fun insertField(fieldToInsert: String) {
             val start = max(binding.editText.selectionStart, 0)
             val end = max(binding.editText.selectionEnd, 0)
+            // the search selects its match, but that selection isn't drawn while the search bar has
+            // the focus: add the field after the match instead of replacing text the user can't see
+            // is selected. A selection the user made in the focused editor is drawn, so it is
+            // replaced as it always was
+            val match = search?.currentMatch
+            val selectionIsHiddenMatch =
+                match != null && !binding.editText.isFocused && start == match.first && end == match.last + 1
+            val replaceFrom = if (selectionIsHiddenMatch) max(start, end) else min(start, end)
             // add string to editText
-            binding.editText.text!!.replace(min(start, end), max(start, end), fieldToInsert, 0, fieldToInsert.length)
+            binding.editText.text!!.replace(replaceFrom, max(start, end), fieldToInsert, 0, fieldToInsert.length)
         }
 
         fun setCurrentEditorView(
@@ -1102,6 +1134,7 @@ open class CardTemplateEditor : AnkiActivity(R.layout.activity_card_template_edi
                     ) {
                         menuInflater.inflate(R.menu.card_template_editor, menu)
                         setupCommonMenu(menu)
+                        setupSearchMenuItem(menu.findItem(R.id.action_search))
                     }
 
                     override fun onMenuItemSelected(menuItem: MenuItem): Boolean = handleCommonMenuItemSelected(menuItem)
@@ -1109,6 +1142,85 @@ open class CardTemplateEditor : AnkiActivity(R.layout.activity_card_template_edi
                 viewLifecycleOwner,
                 Lifecycle.State.RESUMED,
             )
+        }
+
+        private fun setupSearchMenuItem(item: MenuItem) {
+            searchMenuItem = item
+            item.title = TR.actionsSearch()
+            val searchBar = item.actionView as TemplateSearchBar
+            searchBar.queryField.hint = TR.actionsSearch()
+            searchBar.onQueryChanged = ::onSearchQueryChanged
+            item.setOnActionExpandListener(
+                object : MenuItem.OnActionExpandListener {
+                    override fun onMenuItemActionExpand(item: MenuItem): Boolean {
+                        Timber.i("opened the template search")
+                        search = TemplateSearch.search(binding.editText.text!!, query = "")
+                        closeSearchCallback.isEnabled = true
+                        // the toolbar only notifies the deprecated androidx CollapsibleActionView
+                        searchBar.onOpened()
+                        return true
+                    }
+
+                    override fun onMenuItemActionCollapse(item: MenuItem): Boolean {
+                        Timber.i("closed the template search")
+                        closeSearch()
+                        searchBar.onClosed()
+                        return true
+                    }
+                },
+            )
+        }
+
+        private fun onSearchQueryChanged(query: String) {
+            val editText = binding.editText
+            // stay on the selected match while it still matches
+            val from = search?.currentMatch?.first ?: editText.selectionStart.coerceAtLeast(0)
+            search = TemplateSearch.search(editText.text!!, query, from)
+            showSearchMatch()
+        }
+
+        /** Highlights and selects the selected match of [search], and scrolls to it */
+        private fun showSearchMatch() {
+            val editText = binding.editText
+            val text = editText.text ?: return
+            searchHighlight?.let { text.removeSpan(it) }
+            searchHighlight = null
+            val match = search?.currentMatch ?: return
+            searchHighlight =
+                BackgroundColorSpan(editText.highlightColor).also {
+                    text.setSpan(it, match.first, match.last + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                }
+            editText.setSelection(match.first, match.last + 1)
+            scrollToOffset(match.first)
+        }
+
+        /**
+         * If the line containing [offset] is not fully visible, scrolls the editor so the line is
+         * in the upper part of the screen
+         */
+        private fun scrollToOffset(offset: Int) {
+            val editText = binding.editText
+            val layout = editText.layout
+            if (layout == null) {
+                editText.doOnLayout { scrollToOffset(offset) }
+                return
+            }
+            val scrollView = binding.scrollView
+            val line = layout.getLineForOffset(offset)
+            val lineTop = editText.top + editText.totalPaddingTop + layout.getLineTop(line)
+            val lineBottom = editText.top + editText.totalPaddingTop + layout.getLineBottom(line)
+            if (lineTop >= scrollView.scrollY && lineBottom <= scrollView.scrollY + scrollView.height) return
+            scrollView.scrollTo(0, (lineTop - scrollView.height / 3).coerceAtLeast(0))
+        }
+
+        /** Removes the highlight of the search, leaving its selected match selected */
+        private fun closeSearch() {
+            search = null
+            closeSearchCallback.isEnabled = false
+            if (view == null) return
+            searchHighlight?.let { binding.editText.text?.removeSpan(it) }
+            searchHighlight = null
+            binding.editText.requestFocus()
         }
 
         fun deleteCardTemplate() {
