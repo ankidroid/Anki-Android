@@ -18,6 +18,7 @@ import android.os.Bundle
 import android.system.Os
 import android.webkit.CookieManager
 import androidx.annotation.VisibleForTesting
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.net.toUri
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.MutableLiveData
@@ -30,7 +31,6 @@ import com.ichi2.anki.browser.SharedPreferencesLastDeckIdRepository
 import com.ichi2.anki.common.android.AdaptionUtil
 import com.ichi2.anki.common.android.Animations
 import com.ichi2.anki.common.android.ApplicationContextInitializer
-import com.ichi2.anki.common.android.getCurrentLocaleTag
 import com.ichi2.anki.common.android.withAppLocale
 import com.ichi2.anki.common.annotations.LegacyNotifications
 import com.ichi2.anki.common.annotations.NeedsTest
@@ -820,7 +820,7 @@ open class AnkiDroidApp :
         val feedbackUrl: String
             get() = // TODO actually this can be done by translating "link_help" string for each language when the App is
                 // properly translated
-                when (getCurrentLocaleTag()) {
+                when (currentLanguage) {
                     "ja" -> appResources.getString(R.string.link_help_ja)
                     "zh" -> appResources.getString(R.string.link_help_zh)
                     "ar" -> appResources.getString(R.string.link_help_ar)
@@ -834,12 +834,15 @@ open class AnkiDroidApp :
         val manualUrl: String
             get() = // TODO actually this can be done by translating "link_manual" string for each language when the App is
                 // properly translated
-                when (getCurrentLocaleTag()) {
+                when (currentLanguage) {
                     "ja" -> appResources.getString(R.string.link_manual_ja)
                     "zh" -> appResources.getString(R.string.link_manual_zh)
                     "ar" -> appResources.getString(R.string.link_manual_ar)
                     else -> appResources.getString(R.string.link_manual)
                 }
+
+        private val currentLanguage: String
+            get() = (AppCompatDelegate.getApplicationLocales()[0] ?: Locale.getDefault()).language
 
         /** Errors recorded during application startup. */
         internal val startupErrors: StartupErrors
