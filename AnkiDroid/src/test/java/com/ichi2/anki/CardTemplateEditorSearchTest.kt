@@ -283,6 +283,125 @@ class CardTemplateEditorSearchTest : RobolectricTest() {
             for (id in icons) assertTrue(toolbarItem(id).isVisible, "${toolbarItem(id).title} restored")
         }
 
+    @Test
+    fun `switching to the back template keeps the search open`() =
+        withTemplate("{{Front}}") {
+            searchFor("back")
+
+            selectEditorTab(R.id.back_edit)
+
+            assertTrue(searchItem.isActionViewExpanded, "search open")
+            assertEquals("back", searchBar.queryField.text.toString())
+            val start = tempNoteType!!.getTemplate(0).afmt.indexOf("Back")
+            assertEquals(listOf(start until start + 4), editText.highlightedRanges)
+            assertEquals(matchCount(1, 1), searchBar.countView.text)
+        }
+
+    @Test
+    fun `back closes the search after switching to the back template`() =
+        withTemplate("{{Front}}") {
+            searchFor("front")
+            selectEditorTab(R.id.back_edit)
+
+            onBackPressedDispatcher.onBackPressed()
+            advanceRobolectricLooper()
+
+            assertFalse(searchItem.isActionViewExpanded, "search closed")
+            assertNull(currentFragment!!.search)
+        }
+
+    @Test
+    fun `selecting another card type keeps the search open`() =
+        withCardTemplateEditor(col.notetypes.basicAndReversed) {
+            advanceRobolectricLooper()
+            searchFor("back")
+
+            selectTab(1)
+            advanceRobolectricLooper()
+
+            assertTrue(searchItem.isActionViewExpanded, "search open")
+            // card 2's front template is {{Back}}
+            assertEquals(listOf(2..5), editText.highlightedRanges)
+            assertEquals(matchCount(1, 1), searchBar.countView.text)
+        }
+
+    @Test
+    fun `selecting another card type removes the highlight from the previous card`() =
+        withCardTemplateEditor(col.notetypes.basicAndReversed) {
+            advanceRobolectricLooper()
+            searchFor("front")
+
+            selectTab(1)
+            advanceRobolectricLooper()
+
+            assertEquals(emptyList(), templateFragment(0).binding.editText.highlightedRanges)
+            assertNull(templateFragment(0).search)
+        }
+
+    @Test
+    fun `the search stays open when the menu is recreated`() =
+        withTemplate("ab ab") {
+            searchFor("ab")
+            searchBar.nextButton.performClick()
+
+            invalidateOptionsMenu()
+            advanceRobolectricLooper()
+
+            assertTrue(searchItem.isActionViewExpanded, "search open")
+            assertEquals("ab", searchBar.queryField.text.toString())
+            assertEquals(matchCount(2, 2), searchBar.countView.text)
+        }
+
+    @Test
+    fun `editing the text updates the matches`() =
+        withTemplate("ab ab") {
+            searchFor("ab")
+
+            editText.text!!.append(" ab")
+            advanceRobolectricLooper()
+
+            assertEquals(matchCount(1, 3), searchBar.countView.text)
+            assertTrue(searchBar.nextButton.isEnabled)
+        }
+
+    @Test
+    fun `editing the text leaves the cursor where it is`() =
+        withTemplate("ab ab") {
+            searchFor("ab")
+            editText.setSelection(5)
+
+            editText.text!!.insert(5, "x")
+            advanceRobolectricLooper()
+
+            assertEquals(6..5, editText.selectedRange)
+        }
+
+    /**
+     * The app bar's menu is recreated when another editor tab or card type is selected, and the
+     * page being shown focuses its editor. The search bar is reopened with the query, so it must
+     * take the focus back: otherwise the keyboard stays bound to the editor and what the user types
+     * next is inserted into the template they are editing instead of continuing the query.
+     */
+    @Test
+    fun `reopening the search in a recreated menu keeps the focus on the query`() =
+        withTemplate("{{Front}}") {
+            searchFor("back")
+
+            selectEditorTab(R.id.back_edit)
+            // the focus is restored asynchronously, as it is when the search bar is first opened
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+
+            assertEquals(searchBar.queryField, window.decorView.findFocus())
+        }
+
+    private fun CardTemplateEditor.selectEditorTab(id: Int) {
+        currentFragment!!.binding.bottomNavigation.selectedItemId = id
+        advanceRobolectricLooper()
+    }
+
+    private fun CardTemplateEditor.templateFragment(ord: Int) =
+        supportFragmentManager.findFragmentByTag("f$ord") as CardTemplateEditor.CardTemplateFragment
+
     private fun matchCount(
         position: Int,
         count: Int,
