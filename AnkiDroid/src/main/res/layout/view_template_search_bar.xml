@@ -20,4 +20,32 @@
         android:inputType="text"
         android:maxLines="1"
         android:minHeight="48dp" />
+
+    <!-- "2 of 10", announced by screen readers as it changes -->
+    <TextView
+        android:id="@+id/template_search_count"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:accessibilityLiveRegion="polite"
+        android:paddingHorizontal="8dp"
+        android:textColor="?attr/actionBarTextColor"
+        android:visibility="gone" />
+
+    <ImageButton
+        android:id="@+id/template_search_previous"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:contentDescription="@string/card_template_editor_search_previous"
+        android:enabled="false"
+        android:src="@drawable/ic_expand_less_black_24dp" />
+
+    <ImageButton
+        android:id="@+id/template_search_next"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:contentDescription="@string/card_template_editor_search_next"
+        android:enabled="false"
+        android:src="@drawable/ic_expand_more_black_24dp_xml" />
 </com.ichi2.anki.TemplateSearchBar>

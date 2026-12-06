@@ -1134,7 +1134,7 @@ open class CardTemplateEditor : AnkiActivity(R.layout.activity_card_template_edi
                     ) {
                         menuInflater.inflate(R.menu.card_template_editor, menu)
                         setupCommonMenu(menu)
-                        setupSearchMenuItem(menu.findItem(R.id.action_search))
+                        setupSearchMenuItem(menu)
                     }
 
                     override fun onMenuItemSelected(menuItem: MenuItem): Boolean = handleCommonMenuItemSelected(menuItem)
@@ -1144,12 +1144,15 @@ open class CardTemplateEditor : AnkiActivity(R.layout.activity_card_template_edi
             )
         }
 
-        private fun setupSearchMenuItem(item: MenuItem) {
+        private fun setupSearchMenuItem(menu: Menu) {
+            val item = menu.findItem(R.id.action_search)
             searchMenuItem = item
             item.title = TR.actionsSearch()
             val searchBar = item.actionView as TemplateSearchBar
             searchBar.queryField.hint = TR.actionsSearch()
             searchBar.onQueryChanged = ::onSearchQueryChanged
+            searchBar.onPrevious = { selectSearchMatch(search?.previous()) }
+            searchBar.onNext = { selectSearchMatch(search?.next()) }
             item.setOnActionExpandListener(
                 object : MenuItem.OnActionExpandListener {
                     override fun onMenuItemActionExpand(item: MenuItem): Boolean {
@@ -1158,6 +1161,10 @@ open class CardTemplateEditor : AnkiActivity(R.layout.activity_card_template_edi
                         closeSearchCallback.isEnabled = true
                         // the toolbar only notifies the deprecated androidx CollapsibleActionView
                         searchBar.onOpened()
+                        // make room for the search bar. Their keyboard shortcuts still work
+                        for (id in listOf(R.id.action_confirm, R.id.action_preview, R.id.action_card_browser_appearance)) {
+                            menu.findItem(id)?.isVisible = false
+                        }
                         return true
                     }
 
@@ -1165,6 +1172,8 @@ open class CardTemplateEditor : AnkiActivity(R.layout.activity_card_template_edi
                         Timber.i("closed the template search")
                         closeSearch()
                         searchBar.onClosed()
+                        // restore the items hidden while searching
+                        activity?.invalidateOptionsMenu()
                         return true
                     }
                 },
@@ -1179,8 +1188,14 @@ open class CardTemplateEditor : AnkiActivity(R.layout.activity_card_template_edi
             showSearchMatch()
         }
 
-        /** Highlights and selects the selected match of [search], and scrolls to it */
+        private fun selectSearchMatch(search: TemplateSearch?) {
+            this.search = search ?: return
+            showSearchMatch()
+        }
+
+        /** Highlights and selects the selected match of [search], scrolls to it, and shows its position */
         private fun showSearchMatch() {
+            (searchMenuItem?.actionView as? TemplateSearchBar)?.showResult(search)
             val editText = binding.editText
             val text = editText.text ?: return
             searchHighlight?.let { text.removeSpan(it) }
