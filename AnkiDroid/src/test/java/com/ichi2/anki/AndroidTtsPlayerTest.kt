@@ -263,6 +263,53 @@ class AndroidTtsPlayerTest {
         assertThat(factoryCalls.count { it == ENGINE_FAILING }, equalTo(1))
     }
 
+    @Test
+    fun `voice with colon formats safely and matches raw or sanitized name`() {
+        val voice = AndroidTtsVoice(fakeVoice("kokoro-direct-v1_0:jm_kumo", Locale.JAPAN), "app.marmalade.tts")
+        val player = AndroidTtsPlayer(listOf(voice))
+
+        assertThat(
+            voice.toString(),
+            equalTo("{{tts ja_JP voices=app.marmalade.tts-kokoro-direct-v1_0_jm_kumo}}"),
+        )
+
+        val sanitizedTag =
+            TTSTag(
+                fieldText = "hello",
+                lang = "ja_JP",
+                voices = listOf(voice.name),
+                speed = null,
+                otherArgs = emptyList(),
+            )
+        assertThat(player.voiceForTag(sanitizedTag), equalTo(TtsVoiceMatch(voice, rank = 0)))
+
+        val rawTag =
+            TTSTag(
+                fieldText = "hello",
+                lang = "ja_JP",
+                voices = listOf("app.marmalade.tts-kokoro-direct-v1_0:jm_kumo"),
+                speed = null,
+                otherArgs = emptyList(),
+            )
+        assertThat(player.voiceForTag(rawTag), equalTo(TtsVoiceMatch(voice, rank = 0)))
+    }
+
+    @Test
+    fun `exact raw voice name wins over sanitized match`() {
+        val colonVoice = AndroidTtsVoice(fakeVoice("a:b", Locale.JAPAN), ENGINE_A)
+        val underscoreVoice = AndroidTtsVoice(fakeVoice("a_b", Locale.JAPAN), ENGINE_A)
+        val player = AndroidTtsPlayer(listOf(colonVoice, underscoreVoice))
+
+        assertThat(
+            player.voiceForTag(TTSTag("hello", "ja_JP", listOf("$ENGINE_A-a_b"), null, emptyList())),
+            equalTo(TtsVoiceMatch(underscoreVoice, rank = 0)),
+        )
+        assertThat(
+            player.voiceForTag(TTSTag("hello", "ja_JP", listOf("$ENGINE_A-a:b"), null, emptyList())),
+            equalTo(TtsVoiceMatch(colonVoice, rank = 0)),
+        )
+    }
+
     private fun frenchVoice(
         name: String,
         installed: Boolean = true,

@@ -348,13 +348,23 @@ fun Voice.toTtsVoice(engine: String) = AndroidTtsVoice(this, engine)
 // a name looks like: com.google.android.tts-cmn-cn-x-ccc-local
 // com.google.android.tts + cmn-cn-x-ccc-local
 
+// Replace characters that break {{tts ...:Field}} template parsing
+private val UNSAFE_TEMPLATE_VOICE_CHARS = Regex("[:\\s,{}]")
+
+private fun sanitizeVoiceName(rawName: String): String = rawName.replace(UNSAFE_TEMPLATE_VOICE_CHARS, "_")
+
 /**
  * An instance of [TtsVoice] which allows access to the underlying [Voice] object
  */
 class AndroidTtsVoice(
     val voice: Voice,
     val engine: String,
-) : TtsVoice(name = "$engine-${voice.name}", lang = voice.locale.toAnkiTwoLetterCode()) {
+) : TtsVoice(
+        name = sanitizeVoiceName("$engine-${voice.name}"),
+        lang = voice.locale.toAnkiTwoLetterCode(),
+    ) {
+    override val rawName: String = "$engine-${voice.name}"
+
     override fun unavailable(): Boolean = voice.features.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)
 
     /**

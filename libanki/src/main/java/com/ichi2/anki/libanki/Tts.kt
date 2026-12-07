@@ -26,6 +26,9 @@ open class TtsVoice(
     val name: String,
     val lang: String,
 ) {
+    open val rawName: String
+        get() = name
+
     override fun toString(): String {
         var out = "{{tts $lang voices=$name}}"
         if (unavailable()) {
@@ -82,10 +85,11 @@ abstract class TtsPlayer : Closeable {
 
         // any requested voices match?
         for (requestedVoice in tag.voices) {
-            for (avail in availVoices) {
-                if (avail.name == requestedVoice && avail.lang == tag.lang) {
-                    return TtsVoiceMatch(voice = avail, rank = rank)
-                }
+            val match =
+                availVoices.firstOrNull { it.lang == tag.lang && it.rawName == requestedVoice }
+                    ?: availVoices.firstOrNull { it.lang == tag.lang && it.name == requestedVoice }
+            if (match != null) {
+                return TtsVoiceMatch(voice = match, rank = rank)
             }
             rank -= 1
         }
