@@ -636,7 +636,6 @@ class Decks(
     }
 
     /** All existing parents of [name] */
-    @NeedsTest("implementation matches Anki's")
     @LibAnkiAlias("parents_by_name")
     fun parentsByName(name: String): List<Deck> {
         if (!name.contains("::")) {
