@@ -12,6 +12,7 @@ import android.provider.OpenableColumns
 import androidx.core.graphics.createBitmap
 import androidx.core.net.toUri
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.ichi2.testutils.getJavaMethodAsAccessible
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.mock
@@ -23,6 +24,7 @@ import java.io.ByteArrayOutputStream
 import java.util.Base64
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 @RunWith(AndroidJUnit4::class)
@@ -394,99 +396,81 @@ class MediaRegistrationTest : RobolectricTest() {
         return uri
     }
 
+    private val checkMediaSize =
+        getJavaMethodAsAccessible(
+            MediaRegistration::class.java,
+            "checkMediaSize",
+            Long::class.javaPrimitiveType!!,
+            Boolean::class.javaPrimitiveType!!,
+            Boolean::class.javaPrimitiveType!!,
+            Function1::class.java,
+        )
+
+    private fun assertMediaError(
+        size: Long,
+        isImage: Boolean,
+        isVideo: Boolean,
+        expected: MediaRegistration.MediaError,
+    ) {
+        var capturedError: MediaRegistration.MediaError? = null
+        val withinLimit =
+            checkMediaSize.invoke(
+                MediaRegistration,
+                size,
+                isImage,
+                isVideo,
+                { error: MediaRegistration.MediaError ->
+                    capturedError = error
+                },
+            ) as Boolean
+        assertFalse(withinLimit)
+        assertEquals(expected, capturedError)
+    }
+
     @Test
     fun `checkMediaSize returns true when size is within limit`() {
-        val method =
-            MediaRegistration::class.java.getDeclaredMethod(
-                "checkMediaSize",
-                Long::class.javaPrimitiveType,
-                Boolean::class.javaPrimitiveType,
-                Boolean::class.javaPrimitiveType,
-                Function1::class.java,
-            )
-        method.isAccessible = true
         var errorCalled = false
-        val result =
-            method.invoke(
+        val withinLimit =
+            checkMediaSize.invoke(
                 MediaRegistration,
-                1000L,
+                5_000_000L,
                 false,
                 false,
-                { _: MediaRegistration.MediaError -> errorCalled = true },
+                { _: MediaRegistration.MediaError ->
+                    errorCalled = true
+                },
             ) as Boolean
-        assertTrue(result)
-        assertEquals(false, errorCalled)
+        assertTrue(withinLimit)
+        assertFalse(errorCalled)
     }
 
     @Test
     fun `checkMediaSize shows ImageTooLarge when image exceeds limit`() {
-        val method =
-            MediaRegistration::class.java.getDeclaredMethod(
-                "checkMediaSize",
-                Long::class.javaPrimitiveType,
-                Boolean::class.javaPrimitiveType,
-                Boolean::class.javaPrimitiveType,
-                Function1::class.java,
-            )
-        method.isAccessible = true
-        var capturedError: MediaRegistration.MediaError? = null
-        val result =
-            method.invoke(
-                MediaRegistration,
-                5000001L,
-                true,
-                false,
-                { error: MediaRegistration.MediaError -> capturedError = error },
-            ) as Boolean
-        assertEquals(false, result)
-        assertEquals(MediaRegistration.MediaError.ImageTooLarge, capturedError)
+        assertMediaError(
+            5_000_001L,
+            isImage = true,
+            isVideo = false,
+            expected = MediaRegistration.MediaError.ImageTooLarge,
+        )
     }
 
     @Test
     fun `checkMediaSize shows VideoTooLarge when video exceeds limit`() {
-        val method =
-            MediaRegistration::class.java.getDeclaredMethod(
-                "checkMediaSize",
-                Long::class.javaPrimitiveType,
-                Boolean::class.javaPrimitiveType,
-                Boolean::class.javaPrimitiveType,
-                Function1::class.java,
-            )
-        method.isAccessible = true
-        var capturedError: MediaRegistration.MediaError? = null
-        val result =
-            method.invoke(
-                MediaRegistration,
-                5000001L,
-                false,
-                true,
-                { error: MediaRegistration.MediaError -> capturedError = error },
-            ) as Boolean
-        assertEquals(false, result)
-        assertEquals(MediaRegistration.MediaError.VideoTooLarge, capturedError)
+        assertMediaError(
+            5_000_001L,
+            isImage = false,
+            isVideo = true,
+            expected = MediaRegistration.MediaError.VideoTooLarge,
+        )
     }
 
     @Test
     fun `checkMediaSize shows AudioTooLarge when audio exceeds limit`() {
-        val method =
-            MediaRegistration::class.java.getDeclaredMethod(
-                "checkMediaSize",
-                Long::class.javaPrimitiveType,
-                Boolean::class.javaPrimitiveType,
-                Boolean::class.javaPrimitiveType,
-                Function1::class.java,
-            )
-        method.isAccessible = true
-        var capturedError: MediaRegistration.MediaError? = null
-        val result =
-            method.invoke(
-                MediaRegistration,
-                5000001L,
-                false,
-                false,
-                { error: MediaRegistration.MediaError -> capturedError = error },
-            ) as Boolean
-        assertEquals(false, result)
-        assertEquals(MediaRegistration.MediaError.AudioTooLarge, capturedError)
+        assertMediaError(
+            5_000_001L,
+            isImage = false,
+            isVideo = false,
+            expected = MediaRegistration.MediaError.AudioTooLarge,
+        )
     }
 }
