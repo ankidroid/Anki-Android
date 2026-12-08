@@ -15,6 +15,7 @@ import anki.search.SearchNode
 import anki.search.searchNode
 import com.ichi2.anki.CollectionManager.withCol
 import com.ichi2.anki.common.annotations.NeedsTest
+import com.ichi2.anki.dialogs.isSearchKeywordDeckName
 import com.ichi2.anki.exception.InvalidSearchException
 import com.ichi2.anki.filtered.FilteredDeckOptionsFragment.Companion.ARG_DECK_ID
 import com.ichi2.anki.filtered.FilteredDeckOptionsFragment.Companion.ARG_SEARCH
@@ -93,6 +94,7 @@ class FilteredDeckOptionsViewModel(
         val error =
             when {
                 name.isBlank() -> FilteredNameInputError.Empty
+                name.isSearchKeywordDeckName() -> FilteredNameInputError.SearchKeyword
                 // when editing a deck, its own name doesn't conflict with itself
                 current.id != null && name == current.title -> null
                 decksNames.contains(name) -> FilteredNameInputError.AlreadyExists
