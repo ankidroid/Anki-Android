@@ -294,11 +294,20 @@ internal class NoteEditorMultimediaController(
                         NoteService.importMediaToDirectory(this, field, skipSizeCheck = skipSizeCheck)
                     }
 
-                    val fieldEditText = fragment.editFieldAt(index) ?: return@launchCatchingTask
                     val formattedValue = field.formattedValue
                     // An empty media result must not replace selected text or mark the note changed.
                     if (field.type != EFieldType.TEXT && formattedValue.isNullOrEmpty()) return@launchCatchingTask
-                    if (field.type === EFieldType.TEXT) {
+                    val fieldEditText = fragment.editFieldAt(index)
+                    if (fieldEditText == null) {
+                        // The note type was changed to one with fewer fields while importing.
+                        val inserted =
+                            fragment.insertIntoHiddenField(
+                                index,
+                                formattedValue.orEmpty(),
+                                replace = field.type === EFieldType.TEXT,
+                            )
+                        if (!inserted) return@launchCatchingTask
+                    } else if (field.type === EFieldType.TEXT) {
                         fieldEditText.setText(formattedValue)
                     } else if (fieldEditText.text != null) {
                         fragment.insertStringInField(fieldEditText, formattedValue)
