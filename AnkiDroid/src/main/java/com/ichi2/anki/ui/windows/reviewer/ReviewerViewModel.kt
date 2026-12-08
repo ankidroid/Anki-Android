@@ -223,6 +223,7 @@ class ReviewerViewModel(
         } ?: ""
 
         updateNextTimes()
+        autoAdvance.cancelQuestionAction()
         showAnswer()
         loadAndPlayMedia(CardSide.ANSWER)
         if (!autoAdvance.shouldWaitForAudio()) {
