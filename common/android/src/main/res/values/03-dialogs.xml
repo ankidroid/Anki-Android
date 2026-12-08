@@ -213,6 +213,7 @@
 
     <string name="create_deck_numeric_hint">If you have deck ordering issues (e.g. ‘10’ appears before ‘2’), replace ‘2’ with ‘02’</string>
     <string name="error_deck_name_search_keyword" comment="Shown when creating or renaming a deck to 'current' or 'filtered'. Searching 'deck:current' finds the selected deck and 'deck:filtered' finds all filtered decks, so a deck with this name can't be searched for">This name has a special meaning in searches</string>
+    <string name="error_search_deck_name_is_keyword" comment="Shown in the card browser when the selected deck is named 'current' or 'filtered', which have a special meaning in searches. %s is the deck name">The deck ‘%s’ can’t be searched, as its name has a special meaning in searches. Rename the deck to search it</string>
 
     <!-- Set Due Date -->
     <string name="set_due_date_match_interval" comment="when setting a card's due date, this checkbox
