@@ -150,6 +150,11 @@ class CreateDeckDialog(
             dialog.positiveButton.isEnabled = false
             return
         }
+        if (maybeDeckName.isSearchKeyword()) {
+            dialog.getInputTextLayout().error = context.getString(CommonString.error_deck_name_search_keyword)
+            dialog.positiveButton.isEnabled = false
+            return
+        }
         dialog.getInputTextLayout().error = null
         dialog.positiveButton.isEnabled = true
 
@@ -278,6 +283,15 @@ class CreateDeckDialog(
         }
     }
 }
+
+/**
+ * Whether a deck with this name can't be searched for: `deck:current` finds the selected deck
+ * and `deck:filtered` finds all filtered decks.
+ *
+ * The backend trims whitespace around a deck name, so ' current ' is saved as 'current'.
+ * Other casings ('Current') and subdecks ('Parent::current') are searched literally.
+ */
+private fun String.isSearchKeyword(): Boolean = trim() in setOf("current", "filtered")
 
 // to not match times. Example: "12:34:56"
 // we use (?:[^:]|^) to ensure ":56" doesn't match
