@@ -266,6 +266,24 @@ private object AcraCrashReporter : CrashReporter {
         onlyIfSilent: Boolean,
         context: Context,
     ) {
+        sendExceptionReportInternal(
+            e = e,
+            origin = origin,
+            additionalInfo = additionalInfo,
+            onlyIfSilent = onlyIfSilent,
+            context = context,
+            bypassNeverPreference = false,
+        )
+    }
+
+    private fun sendExceptionReportInternal(
+        e: Throwable,
+        origin: String?,
+        additionalInfo: String? = null,
+        onlyIfSilent: Boolean = false,
+        context: Context = application.applicationContext,
+        bypassNeverPreference: Boolean = false,
+    ) {
         // the same filter ACRA uses below: it exists to keep sync server messages and
         // other PII out of reporting, and analytics is reporting too
         if (!ThrowableFilterService.shouldDiscardThrowable(e)) {
@@ -284,7 +302,7 @@ private object AcraCrashReporter : CrashReporter {
                 return
             }
         }
-        if (FEEDBACK_REPORT_NEVER != reportMode) {
+        if (bypassNeverPreference || FEEDBACK_REPORT_NEVER != reportMode) {
             if (ThrowableFilterService.shouldDiscardThrowable(e)) return
 
             ACRA.errorReporter.putCustomData("origin", origin ?: "")
@@ -341,14 +359,24 @@ private object AcraCrashReporter : CrashReporter {
         val preferences = ankiActivity.sharedPrefs()
         val reportMode = preferences.getString(FEEDBACK_REPORT_KEY, "")
         return if (FEEDBACK_REPORT_NEVER == reportMode) {
-            preferences.edit { putBoolean(ACRA.PREF_DISABLE_ACRA, false) }
-            toastText = ToastType.MANUAL_TOAST.getToastMessage(application)
-            createAcraCoreConfigBuilder()
-            val sendStatus = sendReportFor(ankiActivity)
-            dialogEnabled = false
-            createAcraCoreConfigBuilder()
-            preferences.edit { putBoolean(ACRA.PREF_DISABLE_ACRA, true) }
-            sendStatus
+            val hasAcraDisabledPref = preferences.contains(ACRA.PREF_DISABLE_ACRA)
+            val wasAcraDisabled = preferences.getBoolean(ACRA.PREF_DISABLE_ACRA, true)
+            try {
+                preferences.edit { putBoolean(ACRA.PREF_DISABLE_ACRA, false) }
+                toastText = ToastType.MANUAL_TOAST.getToastMessage(application)
+                createAcraCoreConfigBuilder()
+                sendReportFor(ankiActivity)
+            } finally {
+                preferences.edit {
+                    if (hasAcraDisabledPref) {
+                        putBoolean(ACRA.PREF_DISABLE_ACRA, wasAcraDisabled)
+                    } else {
+                        remove(ACRA.PREF_DISABLE_ACRA)
+                    }
+                }
+                dialogEnabled = false
+                createAcraCoreConfigBuilder()
+            }
         } else {
             sendReportFor(ankiActivity)
         }
@@ -359,9 +387,10 @@ private object AcraCrashReporter : CrashReporter {
         val lastReportTimestamp = getTimestampOfLastReport(activity)
         return if (currentTimestamp - lastReportTimestamp > MIN_INTERVAL_MS) {
             deleteLimiterData(activity)
-            sendExceptionReport(
+            sendExceptionReportInternal(
                 UserSubmittedException(EXCEPTION_MESSAGE),
                 "AnkiDroidApp.HelpDialog",
+                bypassNeverPreference = true,
             )
             true
         } else {
