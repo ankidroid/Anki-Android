@@ -3,6 +3,7 @@
 package com.ichi2.anki
 
 import android.app.Application
+import android.content.Context
 import androidx.core.content.edit
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.ichi2.anki.common.analytics.Analytics
@@ -65,8 +66,8 @@ class AcraCrashReporterManualReportTest : AndroidTest {
             mockk(relaxed = true) {
                 every { applicationContext } returns targetContext
                 every { packageName } returns targetContext.packageName
-                every { getSharedPreferences(any(), any()) } answers {
-                    targetContext.getSharedPreferences(firstArg(), secondArg())
+                every { getSharedPreferences(any(), Context.MODE_PRIVATE) } answers {
+                    targetContext.getSharedPreferences(firstArg(), Context.MODE_PRIVATE)
                 }
                 every { filesDir } returns targetContext.filesDir
             }
