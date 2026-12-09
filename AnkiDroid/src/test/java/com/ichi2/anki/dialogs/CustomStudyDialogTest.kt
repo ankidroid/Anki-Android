@@ -928,7 +928,7 @@ class CustomStudyDialogTest : RobolectricTest() {
         CollectionManager.setColForTests(mockCollectionWithSchedulerReturning(studyDefaults))
 
         withCustomStudyFragment(args = argumentsDisplayingMainScreen()) {
-            onView(withText(TR.customStudyIncreaseTodaysReviewCardLimit()))
+            onView(withText(CommonString.custom_study_increase_todays_review_limit))
                 .inRoot(isDialog())
                 .check(matches(isEnabled()))
         }
@@ -942,9 +942,20 @@ class CustomStudyDialogTest : RobolectricTest() {
         CollectionManager.setColForTests(mockCollectionWithSchedulerReturning(studyDefaults))
 
         withCustomStudyFragment(args = argumentsDisplayingMainScreen()) {
-            onView(withText(TR.customStudyIncreaseTodaysReviewCardLimit()))
+            onView(withText(CommonString.custom_study_increase_todays_review_limit))
                 .inRoot(isDialog())
                 .check(matches(not(isEnabled())))
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "en")
+    fun `'increase review limit' menu item displays expected string`() {
+        addBasicNote()
+        withCustomStudyFragment(args = argumentsDisplayingMainScreen()) {
+            onView(withText("Increase today’s review limit"))
+                .inRoot(isDialog())
+                .check(matches(isDisplayed()))
         }
     }
 
@@ -953,7 +964,7 @@ class CustomStudyDialogTest : RobolectricTest() {
         addBasicNote()
         withCustomStudyFragment(args = argumentsDisplayingSubscreen(ContextMenuOption.EXTEND_REV, restoreFromProcessDeath = true)) {
             // ensure we're on the main screen
-            onView(withText(TR.customStudyIncreaseTodaysReviewCardLimit()))
+            onView(withText(CommonString.custom_study_increase_todays_review_limit))
                 .inRoot(isDialog())
                 .check(matches(isDisplayed()))
         }

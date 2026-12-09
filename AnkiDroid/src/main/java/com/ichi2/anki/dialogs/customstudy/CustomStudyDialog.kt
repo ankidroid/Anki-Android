@@ -832,9 +832,9 @@ class CustomStudyDialog :
             checkAvailability = { it.extendNew.isUsable },
         ),
 
-        /** Increase today's review card limit */
+        /** Increase today's review limit */
         EXTEND_REV(
-            { TR.customStudyIncreaseTodaysReviewCardLimit() },
+            { getString(CommonString.custom_study_increase_todays_review_limit) },
             validRange = -Consts.DYN_MAX_SIZE..Consts.DYN_MAX_SIZE,
             checkAvailability = { it.extendReview.isUsable },
         ),
