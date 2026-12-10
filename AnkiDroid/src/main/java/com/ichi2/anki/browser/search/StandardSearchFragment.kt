@@ -221,7 +221,6 @@ class StandardSearchFragment :
                 }
 
                 binding.title.text = item.toSpannable()
-                binding.root.setOnClickListener { viewModel.selectSearchHistoryEntry(item.entry) }
                 binding.favorite.setOnClickListener { openSavedSearchNamePrompt() }
                 return binding.root
             }
@@ -235,7 +234,8 @@ class StandardSearchFragment :
         binding.searchHistory.apply {
             adapter = searchHistoryAdapter
             setOnItemClickListener { _, _, position, _ ->
-                viewModel.selectSearchHistoryEntry(getItemAtPosition(position) as SearchHistoryEntry)
+                val item = getItemAtPosition(position) as SearchHistoryItemUiModel
+                viewModel.selectSearchHistoryEntry(item.entry)
             }
         }
 
