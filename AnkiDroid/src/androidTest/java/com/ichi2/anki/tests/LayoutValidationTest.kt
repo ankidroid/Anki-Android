@@ -90,6 +90,9 @@ class LayoutValidationTest : InstrumentedTest() {
             //   a FragmentActivity to use android:name="..."
             val ignoredLayoutIds =
                 listOf(
+                    // Nothing in the app uses view_audio_recorder yet
+                    // it causes test failure as it is correctly stripped from release apk
+                    com.ichi2.anki.R.layout.view_audio_recorder,
                     com.ichi2.anki.R.layout.activity_introduction,
                     com.ichi2.anki.R.layout.fragment_reviewer,
                     com.ichi2.anki.R.layout.fragment_preferences,
