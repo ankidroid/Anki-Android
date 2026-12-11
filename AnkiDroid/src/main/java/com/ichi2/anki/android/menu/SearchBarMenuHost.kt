@@ -2,12 +2,15 @@
 
 package com.ichi2.anki.android.menu
 
+import android.annotation.SuppressLint
 import android.view.Menu
 import android.view.MenuInflater
+import androidx.appcompat.widget.ActionMenuView
 import androidx.core.view.MenuHost
 import androidx.core.view.MenuHostHelper
 import androidx.core.view.MenuItemCompat
 import androidx.core.view.MenuProvider
+import androidx.core.view.children
 import androidx.core.view.forEach
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -58,7 +61,22 @@ interface SearchBarMenuHost : MenuHost {
     // alias to make `MenuHostHelper { invalidateMenu() }` more readable
     // now: `MenuHostHelper { invalidateSearchBarMenu() }`
     fun invalidateSearchBarMenu() {
-        searchBar?.menu?.rebuild(menuHostHelper, menuInflater)
+        val searchBar = searchBar ?: return
+        searchBar.menu.rebuild(menuHostHelper, menuInflater)
+        searchBar.ignoreMissedActionTaps()
+    }
+}
+
+/**
+ * Stops taps which miss an action button from opening the search view - Issue 23268
+ *
+ * The whole [SearchBar] opens the search view when clicked. A tap in the action area
+ * which misses every action would otherwise fall through to the search bar.
+ */
+@SuppressLint("ClickableViewAccessibility") // the listener only consumes touches no action handled
+private fun SearchBar.ignoreMissedActionTaps() {
+    children.filterIsInstance<ActionMenuView>().forEach { actions ->
+        actions.setOnTouchListener { _, _ -> true }
     }
 }
 
