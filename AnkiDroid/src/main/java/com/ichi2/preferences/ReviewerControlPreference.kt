@@ -127,7 +127,6 @@ open class ReviewerControlPreference : ControlPreference {
         value = bindings.toPreferenceString()
     }
 
-    @NeedsTest("Check dup removal, including partial side overlap: e.g. QUESTION & BOTH")
     private fun removeDuplicateBindings(binding: ReviewerBinding) {
         val bindings = ReviewerBinding.fromPreferenceString(value).toMutableList()
         bindings.removeAll { it == binding } // Uses overridden .equals() to detect overlaps

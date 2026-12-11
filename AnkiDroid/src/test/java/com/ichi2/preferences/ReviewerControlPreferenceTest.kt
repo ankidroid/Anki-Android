@@ -98,4 +98,57 @@ class ReviewerControlPreferenceTest : AndroidTest {
             "getPreferenceAssignedTo",
             Binding::class.java,
         ).invoke(this, binding) as ControlPreference?
+
+    private fun ReviewerControlPreference.callRemoveDuplicateBindings(binding: ReviewerBinding) {
+        getJavaMethodAsAccessible(
+            ReviewerControlPreference::class.java,
+            "removeDuplicateBindings",
+            ReviewerBinding::class.java,
+        ).invoke(this, binding)
+    }
+
+    @Test
+    fun `removeDuplicateBindings removes exact match binding`() {
+        val gesture = Binding.GestureInput(Gesture.SWIPE_UP)
+        val pref = buildPreference(key = "pref", side = CardSide.QUESTION, binding = gesture)
+        buildScreen(pref)
+
+        assertEquals(1, pref.getMappableBindings().size)
+        pref.callRemoveDuplicateBindings(ReviewerBinding(gesture, CardSide.QUESTION))
+        assertEquals(0, pref.getMappableBindings().size)
+    }
+
+    @Test
+    fun `removeDuplicateBindings removes overlapping binding when existing is BOTH and removing QUESTION`() {
+        val gesture = Binding.GestureInput(Gesture.SWIPE_UP)
+        val pref = buildPreference(key = "pref", side = CardSide.QUESTION, binding = gesture)
+        buildScreen(pref)
+        pref.value = listOf(ReviewerBinding(gesture, CardSide.BOTH)).toPreferenceString()
+
+        assertEquals(1, pref.getMappableBindings().size)
+        pref.callRemoveDuplicateBindings(ReviewerBinding(gesture, CardSide.QUESTION))
+        assertEquals(0, pref.getMappableBindings().size)
+    }
+
+    @Test
+    fun `removeDuplicateBindings removes overlapping binding when existing is QUESTION and removing BOTH`() {
+        val gesture = Binding.GestureInput(Gesture.SWIPE_UP)
+        val pref = buildPreference(key = "pref", side = CardSide.QUESTION, binding = gesture)
+        buildScreen(pref)
+
+        assertEquals(1, pref.getMappableBindings().size)
+        pref.callRemoveDuplicateBindings(ReviewerBinding(gesture, CardSide.BOTH))
+        assertEquals(0, pref.getMappableBindings().size)
+    }
+
+    @Test
+    fun `removeDuplicateBindings does not remove non-overlapping binding`() {
+        val gesture = Binding.GestureInput(Gesture.SWIPE_UP)
+        val pref = buildPreference(key = "pref", side = CardSide.QUESTION, binding = gesture)
+        buildScreen(pref)
+
+        assertEquals(1, pref.getMappableBindings().size)
+        pref.callRemoveDuplicateBindings(ReviewerBinding(gesture, CardSide.ANSWER))
+        assertEquals(1, pref.getMappableBindings().size)
+    }
 }
