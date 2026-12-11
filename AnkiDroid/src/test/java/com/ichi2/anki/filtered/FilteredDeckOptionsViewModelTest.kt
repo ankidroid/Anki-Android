@@ -392,6 +392,29 @@ class FilteredDeckOptionsViewModelTest : JvmTest() {
     }
 
     @Test
+    fun `a filtered deck can't be named current or filtered`() =
+        runTest {
+            // 'deck:current' and 'deck:filtered' are search keywords: Browse can't find these decks by name
+            withViewModel {
+                for (name in listOf("current", "filtered", " current ")) {
+                    onDeckNameChange(name)
+                    assertThat("error for '$name'", current.nameInputError, equalTo(FilteredNameInputError.SearchKeyword))
+                    assertFalse(current.isBuildingAllowed, "building is allowed for '$name'")
+                }
+            }
+        }
+
+    @Test
+    fun `a filtered deck can be named Current`() =
+        runTest {
+            withViewModel {
+                onDeckNameChange("Current")
+                assertNull(current.nameInputError)
+                assertTrue(current.isBuildingAllowed)
+            }
+        }
+
+    @Test
     fun `changing user input updates changed status`() =
         runTest {
             val testDid = createTestFilteredDeck()

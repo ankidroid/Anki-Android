@@ -185,6 +185,7 @@ class FilteredDeckOptionsFragment : Fragment(R.layout.fragment_filtered_deck_opt
             when (state.nameInputError) {
                 FilteredNameInputError.Empty -> getString(CommonString.empty_cram_label)
                 FilteredNameInputError.AlreadyExists -> getString(CommonString.error_name_exists)
+                FilteredNameInputError.SearchKeyword -> getString(CommonString.error_deck_name_search_keyword)
                 null -> null
             }
         binding.checkBoxAllowEmpty.setCheckedIfChanged(state.allowEmpty)

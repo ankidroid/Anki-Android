@@ -103,6 +103,23 @@ class SearchRequestTest : JvmTest() {
     }
 
     @Test
+    fun `deck filter - a deck named current or filtered can't be searched`() {
+        // 'deck:current' finds the selected deck and 'deck:filtered' finds all filtered decks
+        for (name in listOf("current", "filtered")) {
+            addDeck(name)
+            assertFailsWith<InvalidSearchException>("search for '$name'") { deckSearch(name).toValidSearchString() }
+        }
+    }
+
+    @Test
+    fun `deck filter - other casings of a search keyword are searched literally`() {
+        val selected = addBasicNote("selected").apply { moveToDeck("Current") }
+        addBasicNote("default")
+
+        assertThat(deckSearch("Current").cardsFound(), containsInAnyOrder(selected.firstCard().id))
+    }
+
+    @Test
     fun `search string generation - complex`() {
         assertThat(
             validEntry().toValidSearchString(),

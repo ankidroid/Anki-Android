@@ -28,6 +28,7 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
 import okhttp3.internal.closeQuietly
 import org.hamcrest.CoreMatchers.equalTo
+import org.hamcrest.CoreMatchers.notNullValue
 import org.hamcrest.CoreMatchers.nullValue
 import org.hamcrest.Matcher
 import org.hamcrest.MatcherAssert.assertThat
@@ -355,6 +356,54 @@ class CreateDeckDialogTest : RobolectricTest() {
                 equalTo(getResourceString(CommonString.error_name_exists)),
             )
             assertThat("rename is disabled", positiveButton.isEnabled, equalTo(false))
+        }
+    }
+
+    @Test
+    fun `a deck named current or filtered can't be created`() {
+        // 'deck:current' and 'deck:filtered' are search keywords: Browse can't find these decks by name
+        testDialog(DeckDialogType.DECK) {
+            // the backend trims surrounding whitespace, so ' current ' is saved as 'current'
+            for (name in listOf("current", "filtered", " current ")) {
+                input = name
+                assertThat(
+                    "error for '$name'",
+                    getInputTextLayout().error?.toString(),
+                    equalTo(getResourceString(CommonString.error_deck_name_search_keyword)),
+                )
+                assertThat("create is disabled for '$name'", positiveButton.isEnabled, equalTo(false))
+            }
+        }
+    }
+
+    @Test
+    fun `a deck can't be renamed to current`() {
+        testRenameDialog(currentName = "Deck Name") {
+            input = "current"
+            assertThat("error is displayed", getInputTextLayout().error, notNullValue())
+            assertThat("rename is disabled", positiveButton.isEnabled, equalTo(false))
+        }
+    }
+
+    @Test
+    fun `names which are not search keywords can be created`() {
+        testDialog(DeckDialogType.DECK) {
+            for (name in listOf("Current", "FILTERED", "current::Child", "Parent::filtered", "my current")) {
+                input = name
+                assertThat("no error for '$name'", getInputTextLayout().error, nullValue())
+                assertThat("create is enabled for '$name'", positiveButton.isEnabled, equalTo(true))
+            }
+        }
+    }
+
+    @Test
+    fun `a subdeck named current can be created`() {
+        // the full name is 'Parent::current', which is searched literally
+        val parentId = addDeck("Parent")
+        testDialog(DeckDialogType.SUB_DECK, parentId) {
+            input = "current"
+            assertThat("no error for a subdeck", getInputTextLayout().error, nullValue())
+            assertThat("create is enabled for a subdeck", positiveButton.isEnabled, equalTo(true))
         }
     }
 
