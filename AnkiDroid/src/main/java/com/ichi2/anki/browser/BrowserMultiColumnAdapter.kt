@@ -267,6 +267,7 @@ class BrowserMultiColumnAdapter(
             holder.setColor(rowColor)
             holder.setIsDeleted(false)
         } catch (e: BackendException) {
+            holder.numberOfColumns = viewModel.activeColumns.size.coerceAtLeast(1)
             holder.columnViews.forEach { it.text = e.localizedMessage }
             // deleted rows cannot be selected
             holder.setColor(backendColorToColor(Color.UNRECOGNIZED))
