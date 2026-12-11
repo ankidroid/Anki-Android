@@ -10,7 +10,6 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import android.webkit.MimeTypeMap
 import androidx.annotation.CheckResult
-import com.ichi2.anki.common.annotations.NeedsTest
 import com.ichi2.anki.common.crashreporting.CrashReportService
 import com.ichi2.anki.compat.CompatHelper
 import com.ichi2.anki.libanki.exception.EmptyMediaException
@@ -132,7 +131,6 @@ object MediaRegistration {
      *                  It receives a [MediaError] type and an optional error message.
      * @return `true` if the file size is within the allowed limit, otherwise `false`.
      */
-    @NeedsTest("all cases should work as expected")
     private fun checkMediaSize(
         bytesWritten: Long,
         isImage: Boolean,
