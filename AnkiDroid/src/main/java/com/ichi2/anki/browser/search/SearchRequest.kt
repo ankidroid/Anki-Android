@@ -5,7 +5,6 @@ package com.ichi2.anki.browser.search
 import androidx.annotation.CheckResult
 import anki.search.SearchNode
 import anki.search.searchNode
-import com.ichi2.anki.CollectionManager.withCol
 import com.ichi2.anki.libanki.Collection
 import com.ichi2.anki.libanki.DeckNameId
 import com.ichi2.anki.libanki.SearchJoiner
@@ -85,11 +84,4 @@ private fun DeckNameId.toSearchNode(): SearchNode {
     } else {
         searchNode { deck = currentName }
     }
-}
-
-suspend fun SearchRequest.toTagScopeSearch(): String? {
-    val scope = copyFilters { it.copy(tags = emptyList()) }
-    val matchesEverything = scope.query.isBlank() && scope.filters.activeFilters.isEmpty()
-    if (matchesEverything) return null
-    return withCol { scope.toSearchString().getOrNull()?.value }
 }
