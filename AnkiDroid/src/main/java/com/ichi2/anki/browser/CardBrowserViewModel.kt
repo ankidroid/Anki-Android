@@ -369,6 +369,47 @@ class CardBrowserViewModel(
             flowOfPaneRow.value = value
         }
 
+    /**
+     * Set while the user is asked to save or discard the pane's changes before [paneRow] is
+     * loaded. Holds the card the pane still displays, whose row is restored if the user backs out.
+     */
+    private var pendingPaneChange: PendingPaneChange? = null
+
+    private data class PendingPaneChange(
+        val displayedCard: Card?,
+    )
+
+    /**
+     * The pane has unsaved changes, so [paneRow] is not loaded until the user saves or discards
+     * them.
+     *
+     * @param displayedCard the card the pane displays
+     *
+     * @see onPaneChangeConfirmed
+     * @see onPaneChangeCancelled
+     */
+    fun onPaneChangePrompted(displayedCard: Card?) {
+        // a later prompt for the same unsaved changes must keep the card the pane displays
+        if (pendingPaneChange != null) return
+        pendingPaneChange = PendingPaneChange(displayedCard)
+    }
+
+    /** The user saved or discarded the pane's changes, so [paneRow] is loaded. */
+    fun onPaneChangeConfirmed() {
+        pendingPaneChange = null
+    }
+
+    /**
+     * The pane kept its unsaved changes: [paneRow] reverts to the row the pane displays.
+     *
+     * Issue 23785: also called when the activity is recreated, as the prompt is not restored.
+     */
+    fun onPaneChangeCancelled() {
+        val pending = pendingPaneChange ?: return
+        pendingPaneChange = null
+        paneRow = pending.displayedCard?.let { CardOrNoteId.fromCard(it, cardsOrNotes) }
+    }
+
     suspend fun queryAllSelectedCardIds() = selectedRows.queryCardIds(this.cardsOrNotes)
 
     suspend fun queryAllSelectedNoteIds() = selectedRows.queryNoteIds(this.cardsOrNotes)
@@ -701,6 +742,9 @@ class CardBrowserViewModel(
         if (!initCompleted) return
 
         Timber.d("onReinit: executing")
+
+        // Issue 23785: the 'save changes' prompt is not restored, so the pane keeps its changes
+        onPaneChangeCancelled()
 
         // we currently have no way to test whether setActiveBrowserColumns was called
         // so set it again. This needs to be done immediately to ensure that the RecyclerView
