@@ -1861,7 +1861,12 @@ open class DeckPicker :
                 // This action on a deck should only occur when the user see the deck name very clearly,
                 // that is, when it appears in the trailing study option fragment
                 if (fragmented) {
-                    if (event.isShiftPressed) {
+                    val sidePanel = supportFragmentManager.findFragmentById(R.id.studyoptions_fragment)
+                    if (event.isShiftPressed && sidePanel is ScheduleRemindersFragment && sidePanel.shownDeckId == null) {
+                        // The reminders pane has not shown the deck name yet: ask instead
+                        Timber.i("Shift+DEL: deck name not shown yet, asking for confirmation")
+                        viewModel.requestDeleteDeckConfirmation()
+                    } else if (event.isShiftPressed) {
                         // Shortcut: Shift + DEL - Delete deck without confirmation dialog
                         Timber.i("Shift+DEL: Deck deck without confirmation")
                         deleteSelectedDeck()
