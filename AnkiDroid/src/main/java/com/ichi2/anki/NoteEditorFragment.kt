@@ -1886,6 +1886,13 @@ class NoteEditorFragment :
     /** Returns the edit-field [FieldEditText] at [index] if present. */
     internal fun editFieldAt(index: Int): FieldEditText? = editFields?.getOrNull(index)
 
+    /** @see FieldState.insertIntoHiddenField */
+    internal fun insertIntoHiddenField(
+        index: Int,
+        value: String,
+        replace: Boolean,
+    ): Boolean = fieldState.insertIntoHiddenField(index, value, replace)
+
     /** Records that a multimedia capture has modified the note. */
     internal fun markMultimediaChanged() {
         changed = true
