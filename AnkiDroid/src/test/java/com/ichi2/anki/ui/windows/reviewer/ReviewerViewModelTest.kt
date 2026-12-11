@@ -8,6 +8,7 @@ import androidx.lifecycle.ViewModelStore
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import anki.scheduler.CardAnswer.Rating
 import app.cash.turbine.test
+import com.ichi2.anki.AbstractFlashcardViewer.Companion.RESULT_NO_MORE_CARDS
 import com.ichi2.anki.RobolectricTest
 import com.ichi2.anki.common.preferences.sharedPrefs
 import com.ichi2.anki.common.utils.ext.cardStateCustomizer
@@ -176,6 +177,28 @@ class ReviewerViewModelTest : RobolectricTest() {
                 assertEquals(1, col.getCard(card.id).reps)
             }
         }
+
+    @Test
+    fun `restoring the answer after the queue empties finishes review`() =
+        runTest { assertRestoringEmptyQueueFinishesReview(showingAnswer = true) }
+
+    @Test
+    fun `restoring the question after the queue empties finishes review`() =
+        runTest { assertRestoringEmptyQueueFinishesReview(showingAnswer = false) }
+
+    private suspend fun TestScope.assertRestoringEmptyQueueFinishesReview(showingAnswer: Boolean) {
+        val card = addBasicNote().firstCard()
+        // the last card leaves the queue while the reviewer is stopped
+        col.sched.suspendCards(listOf(card.id))
+        val savedStateHandle = SavedStateHandle(mapOf("showingAnswer" to showingAnswer))
+        val viewModel = ReviewerViewModel(savedStateHandle).also { viewModelStore.put("reviewer", it) }
+
+        viewModel.finishResultFlow.test {
+            viewModel.onPageFinished(true)
+            advanceUntilIdle()
+            assertEquals(RESULT_NO_MORE_CARDS, awaitItem())
+        }
+    }
 
     @Test
     fun `restoring answer with retained view model does not rerun custom scheduler`() =

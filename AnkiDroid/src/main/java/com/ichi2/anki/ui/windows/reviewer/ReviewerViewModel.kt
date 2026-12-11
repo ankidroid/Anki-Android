@@ -165,6 +165,11 @@ class ReviewerViewModel(
         if (isAfterRecreation) {
             launchCatchingIO {
                 // TODO handle "Don't keep activities"
+                // on process death, the last card may have left the queue while the reviewer was stopped
+                if (queueState.await() == null) {
+                    finishResultFlow.emit(RESULT_NO_MORE_CARDS)
+                    return@launchCatchingIO
+                }
                 if (showingAnswer.value) {
                     showAnswer()
                     // on configuration change: mutationSignal & queueState are retained
