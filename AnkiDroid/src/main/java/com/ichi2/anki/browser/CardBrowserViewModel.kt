@@ -43,6 +43,7 @@ import com.ichi2.anki.libanki.Card
 import com.ichi2.anki.libanki.CardId
 import com.ichi2.anki.libanki.CardType
 import com.ichi2.anki.libanki.Collection
+import com.ichi2.anki.libanki.DB
 import com.ichi2.anki.libanki.DeckId
 import com.ichi2.anki.libanki.NoteId
 import com.ichi2.anki.libanki.QueueType
@@ -145,6 +146,20 @@ class CardBrowserViewModel(
         private set
 
     private var successfulSearchRequest: SearchRequest? = null
+
+    /**
+     * The database [successfulSearchRequest] ran against.
+     *
+     * An import replaces the [Collection], but a full sync reopens the same one, so compare its [DB]
+     */
+    private var successfulSearchDb: DB? = null
+
+    /**
+     * The database the backend's active columns were last set on.
+     *
+     * The backend loses them when the collection is closed, which [transformBrowserRow] requires
+     */
+    private var activeColumnsDb: DB? = null
 
     private class PendingSearchSuccess(
         val request: SearchRequest,
@@ -724,7 +739,10 @@ class CardBrowserViewModel(
     /** Handles an update of the visible columns */
     private suspend fun updateActiveColumns(columns: BrowserColumnCollection) {
         Timber.d("updating active columns")
-        withCol { backend.setActiveBrowserColumns(columns.backendKeys) }
+        withCol {
+            backend.setActiveBrowserColumns(columns.backendKeys)
+            activeColumnsDb = db
+        }
         flowOfActiveColumns.update { columns }
     }
 
@@ -1516,7 +1534,10 @@ class CardBrowserViewModel(
         val cachedRequest = successfulSearchRequest
         val isDuplicateSearch =
             !forceRefresh && cachedRequest != null &&
-                withCol { searchRequest.asSearchString()?.let { it == cachedRequest.asSearchString() } == true } &&
+                withCol {
+                    db === successfulSearchDb &&
+                        searchRequest.asSearchString()?.let { it == cachedRequest.asSearchString() } == true
+                } &&
                 successfulSearchRequest === cachedRequest
         // Collection access can suspend while a newer submission updates the query.
         if (submissionId != latestSearchSubmissionId) return@launch
@@ -1551,6 +1572,7 @@ class CardBrowserViewModel(
         viewModelScope.launch {
             searchJob?.cancel()
             successfulSearchRequest = null
+            successfulSearchDb = null
             flowOfSearchFeedback.value = null
             // update the UI while we're searching
             clearCardsList()
@@ -1566,7 +1588,15 @@ class CardBrowserViewModel(
                         }
                     },
                 ) {
-                    val searchString = withCol { searchRequest.toSearchString().getOrThrow() }
+                    val (searchDb, searchString) =
+                        withCol {
+                            // An import or full sync reopens the database without the columns.
+                            if (db !== activeColumnsDb) {
+                                backend.setActiveBrowserColumns(flowOfActiveColumns.value.backendKeys)
+                                activeColumnsDb = db
+                            }
+                            db to searchRequest.toSearchString().getOrThrow()
+                        }
                     flowOfSearchState.emit(SearchState.Searching)
                     val sortOrder = SortType.buildSortOrder()
                     Timber.d("performing search: '%s'; order: %s", searchString, sortOrder)
@@ -1584,6 +1614,7 @@ class CardBrowserViewModel(
                     withContext(Dispatchers.Main) {
                         ensureActive()
                         successfulSearchRequest = searchRequest
+                        successfulSearchDb = searchDb
                         flowOfSearchState.emit(completed)
                         flowOfSearchFeedback.value = completed.takeUnless { feedbackMode == BrowserSearchFeedbackMode.NONE }
                         if (pendingSearchSuccess === pendingSuccess) {
@@ -1612,6 +1643,18 @@ class CardBrowserViewModel(
     }
 
     private fun refreshSearch() = launchSearchForCards()
+
+    /**
+     * Searches again if the collection was replaced since the last search, for example by an
+     * import or full sync while the browser was hidden. The rows shown are from the old collection.
+     */
+    fun refreshIfCollectionReplaced() =
+        viewModelScope.launch {
+            val searchDb = successfulSearchDb ?: return@launch
+            if (withCol { db } === searchDb || successfulSearchDb !== searchDb) return@launch
+            Timber.i("collection replaced: refreshing search")
+            refreshSearch()
+        }
 
     /** Refreshes edits which use the result count as their feedback. */
     private fun refreshAfterEdit(changes: OpChanges) {
