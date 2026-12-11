@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.ichi2.anki
 
-import android.content.Intent
 import android.os.Bundle
 import android.view.View
 import androidx.annotation.StringRes
@@ -20,6 +19,7 @@ import com.ichi2.anki.dialogs.help.HelpDialog
 import com.ichi2.anki.dialogs.help.childHelpMenuItems
 import com.ichi2.anki.dialogs.help.mainHelpMenuItems
 import com.ichi2.anki.utils.ext.showDialogFragment
+import com.ichi2.anki.utils.openUrl
 import com.ichi2.utils.IntentUtil
 import dev.androidbroadcast.vbpd.viewBinding
 
@@ -121,7 +121,6 @@ class MoreFragment : Fragment(R.layout.fragment_more) {
         requireActivity().showDialogFragment(dialog)
     }
 
-    private fun openUrl(url: String) {
-        startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
-    }
+    /** Opens [url], or shows a message if no browser is available. */
+    private fun openUrl(url: String) = openUrl(url.toUri())
 }
