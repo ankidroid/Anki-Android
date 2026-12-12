@@ -595,6 +595,35 @@ class FilteredDeckOptionsViewModelTest : JvmTest() {
         return withCol { sched.addOrUpdateFilteredDeck(data) }.id
     }
 
+    @Test
+    fun `allow empty deck toggle is on when selected deck is empty`() =
+        runTest {
+            addDeck(TEST_DECK_NAME, true)
+            val did =
+                withCol {
+                    sched.addOrUpdateFilteredDeck(
+                        filteredDeckForUpdate {
+                            name = "Empty"
+                            allowEmpty = true
+                            config =
+                                filtered {
+                                    reschedule = true
+                                    searchTerms.add(
+                                        searchTerm {
+                                            search = "deck:$TEST_DECK_NAME"
+                                            limit = 5
+                                        },
+                                    )
+                                }
+                        },
+                    )
+                }.id
+            withViewModel(did = did) {
+                assertTrue(current.allowEmpty)
+                assertFalse(hasUnsavedChanges.value)
+            }
+        }
+
     companion object {
         private const val TEST_DECK_NAME = "TestFiltered"
     }
