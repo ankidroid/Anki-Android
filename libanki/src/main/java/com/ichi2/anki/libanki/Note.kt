@@ -24,7 +24,6 @@ class Note : Cloneable {
 
     @get:VisibleForTesting
     var guId: String? = null
-        private set
     private var _notetype: NotetypeJson? = null
 
     // Value type can't be lateinit. Thus using a backing field.

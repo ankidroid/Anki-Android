@@ -23,6 +23,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowBinder
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 
 /**
  * Run on a parallel build to check an authority that differs from the API library's default:
@@ -53,6 +54,47 @@ class CardContentProviderTest : RobolectricTest() {
             }
         assertInsertReturnsProviderUri("notes", values)
     }
+
+    @Test
+    fun `inserted note keeps the requested guid`() {
+        val values = noteValues("front", guid = "api-guid-1")
+        val insertedUri = assertNotNull(provider.insert("content://$authority/notes".toUri(), values))
+
+        assertEquals("api-guid-1", guidOf(insertedUri.lastPathSegment!!.toLong()))
+    }
+
+    @Test
+    fun `bulk inserted notes keep the requested guids`() {
+        val uri =
+            "content://$authority/notes"
+                .toUri()
+                .buildUpon()
+                .appendQueryParameter(FlashCardsContract.Note.DECK_ID_QUERY_PARAM, col.decks.selected().toString())
+                .build()
+        val values = arrayOf(noteValues("a", guid = "api-guid-a"), noteValues("b", guid = "api-guid-b"))
+
+        assertEquals(2, provider.bulkInsert(uri, values))
+
+        assertEquals(setOf("api-guid-a", "api-guid-b"), col.db.queryStringList("select guid from notes").toSet())
+    }
+
+    @Test
+    fun `inserted note without a guid still gets one`() {
+        val insertedUri = assertNotNull(provider.insert("content://$authority/notes".toUri(), noteValues("front")))
+
+        assertTrue(guidOf(insertedUri.lastPathSegment!!.toLong()).isNotEmpty())
+    }
+
+    private fun noteValues(
+        front: String,
+        guid: String? = null,
+    ) = ContentValues().apply {
+        put(FlashCardsContract.Note.MID, col.notetypes.basic.id)
+        put(FlashCardsContract.Note.FLDS, Utils.joinFields(arrayOf(front, "back")))
+        guid?.let { put(FlashCardsContract.Note.GUID, it) }
+    }
+
+    private fun guidOf(noteId: Long) = col.getNote(noteId).guId!!
 
     @Test
     fun `inserted model can be queried through the returned URI`() {
