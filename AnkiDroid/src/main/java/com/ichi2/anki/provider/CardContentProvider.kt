@@ -931,6 +931,7 @@ class CardContentProvider : ContentProvider() {
             if (tags != null) {
                 newNote.setTagsFromStr(col, tags)
             }
+            values.getAsString(FlashCardsContract.Note.GUID)?.let { newNote.guId = it }
             // Add to collection
             col.addNote(newNote, deckId)
             for (card: Card in newNote.cards(col)) {
@@ -980,6 +981,7 @@ class CardContentProvider : ContentProvider() {
                     if (tags != null) {
                         newNote.setTagsFromStr(col, tags)
                     }
+                    values.getAsString(FlashCardsContract.Note.GUID)?.let { newNote.guId = it }
                     // Add to collection
                     col.addNote(newNote, newNote.notetype.did)
 
