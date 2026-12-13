@@ -73,6 +73,7 @@ import com.ichi2.anki.utils.ext.dismissAllDialogFragments
 import com.ichi2.anki.utils.ext.getIntOrNull
 import com.ichi2.anki.utils.ext.showDialogFragment
 import com.ichi2.anki.withProgress
+import com.ichi2.utils.MaxValueInputFilter
 import com.ichi2.utils.NonLeadingZeroInputFilter
 import com.ichi2.utils.coMeasureTime
 import com.ichi2.utils.customView
@@ -432,6 +433,7 @@ class CustomStudyDialog :
                 gravity = Gravity.CENTER
             }
             filters += InputFilter.LengthFilter(maxInputLength(contextMenuOption, isSigned = isExtendLimits))
+            filters += MaxValueInputFilter(contextMenuOption.validRange)
             if (contextMenuOption == STUDY_AHEAD || contextMenuOption == STUDY_PREVIEW) {
                 inputType = EditorInfo.TYPE_CLASS_NUMBER
                 filters += NonLeadingZeroInputFilter
