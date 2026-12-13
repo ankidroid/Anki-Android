@@ -22,6 +22,7 @@ import org.robolectric.Robolectric
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowBinder
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
@@ -57,37 +58,79 @@ class CardContentProviderTest : RobolectricTest() {
 
     @Test
     fun `inserted note keeps the requested guid`() {
-        val values = noteValues("front", guid = "api-guid-1")
-        val insertedUri = assertNotNull(provider.insert("content://$authority/notes".toUri(), values))
+        val insertedUri = assertNotNull(provider.insert(notesUri(), noteValues("front", "api-guid-1")))
 
         assertEquals("api-guid-1", guidOf(insertedUri.lastPathSegment!!.toLong()))
     }
 
     @Test
     fun `bulk inserted notes keep the requested guids`() {
-        val uri =
-            "content://$authority/notes"
-                .toUri()
-                .buildUpon()
-                .appendQueryParameter(FlashCardsContract.Note.DECK_ID_QUERY_PARAM, col.decks.selected().toString())
-                .build()
-        val values = arrayOf(noteValues("a", guid = "api-guid-a"), noteValues("b", guid = "api-guid-b"))
+        val values = arrayOf(noteValues("a", "api-guid-a"), noteValues("b", "api-guid-b"))
 
-        assertEquals(2, provider.bulkInsert(uri, values))
+        assertEquals(2, provider.bulkInsert(notesUri(withDeck = true), values))
 
         assertEquals(setOf("api-guid-a", "api-guid-b"), col.db.queryStringList("select guid from notes").toSet())
     }
 
     @Test
     fun `inserted note without a guid still gets one`() {
-        val insertedUri = assertNotNull(provider.insert("content://$authority/notes".toUri(), noteValues("front")))
+        val insertedUri = assertNotNull(provider.insert(notesUri(), noteValues("front", guid = null)))
 
         assertTrue(guidOf(insertedUri.lastPathSegment!!.toLong()).isNotEmpty())
     }
 
+    @Test
+    fun `inserting a guid that is already in use does not store a duplicate`() {
+        val guid = addBasicNote("existing", "back").guId!!
+
+        runCatching { provider.insert(notesUri(), noteValues("copy", guid)) }
+
+        assertEquals(1L, notesWithGuid(guid))
+    }
+
+    @Test
+    fun `bulk inserting one guid twice does not store a duplicate`() {
+        val values = arrayOf(noteValues("a", "shared-guid"), noteValues("b", "shared-guid"))
+
+        runCatching { provider.bulkInsert(notesUri(withDeck = true), values) }
+
+        assertTrue(notesWithGuid("shared-guid") <= 1, "notes stored with the shared guid")
+    }
+
+    @Test
+    fun `bulk insert with a used guid stores none of the notes`() {
+        val used = addBasicNote("existing", "back").guId!!
+        val values = arrayOf(noteValues("new", "fresh-guid"), noteValues("copy", used))
+
+        for (withDeck in listOf(true, false)) {
+            assertFailsWith<IllegalArgumentException> { provider.bulkInsert(notesUri(withDeck), values) }
+        }
+
+        assertEquals(1L, col.db.queryLongScalar("select count() from notes"))
+    }
+
+    @Test
+    fun `a blank guid is not stored`() {
+        for (guid in listOf("", "  ")) {
+            runCatching { provider.insert(notesUri(), noteValues("front", guid)) }
+            runCatching { provider.bulkInsert(notesUri(withDeck = true), arrayOf(noteValues("front", guid))) }
+        }
+
+        assertEquals(0L, col.db.queryLongScalar("select count() from notes where trim(guid) = ''"))
+    }
+
+    private fun notesUri(withDeck: Boolean = false) =
+        "content://$authority/notes".toUri().let { uri ->
+            if (!withDeck) return@let uri
+            uri
+                .buildUpon()
+                .appendQueryParameter(FlashCardsContract.Note.DECK_ID_QUERY_PARAM, col.decks.selected().toString())
+                .build()
+        }
+
     private fun noteValues(
         front: String,
-        guid: String? = null,
+        guid: String?,
     ) = ContentValues().apply {
         put(FlashCardsContract.Note.MID, col.notetypes.basic.id)
         put(FlashCardsContract.Note.FLDS, Utils.joinFields(arrayOf(front, "back")))
@@ -95,6 +138,8 @@ class CardContentProviderTest : RobolectricTest() {
     }
 
     private fun guidOf(noteId: Long) = col.getNote(noteId).guId!!
+
+    private fun notesWithGuid(guid: String) = col.db.queryLongScalar("select count() from notes where guid = ?", guid)
 
     @Test
     fun `inserted model can be queried through the returned URI`() {

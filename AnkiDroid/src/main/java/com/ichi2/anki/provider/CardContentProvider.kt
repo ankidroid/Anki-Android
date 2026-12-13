@@ -874,6 +874,11 @@ class CardContentProvider : ContentProvider() {
                 null
             }
 
+        // check every row first: a bad guid must not leave the earlier rows inserted
+        if (match == NOTES) {
+            requireUnusedGuids(getColUnsafe(), values.asList())
+        }
+
         val insertedCount =
             if (match == NOTES && deckId != null) {
                 bulkInsertNotes(values, deckId)
@@ -887,6 +892,24 @@ class CardContentProvider : ContentProvider() {
         }
 
         return insertedCount
+    }
+
+    /**
+     * @throws IllegalArgumentException if a [FlashCardsContract.Note.GUID] is blank, repeated or already in use
+     */
+    private fun requireUnusedGuids(
+        col: Collection,
+        values: List<ContentValues>,
+    ) {
+        val guids = values.mapNotNull { it.getAsString(FlashCardsContract.Note.GUID) }
+        require(guids.none { it.isBlank() }) { "GUID must not be blank" }
+        require(guids.size == guids.toSet().size) { "GUID is repeated" }
+        // 'guid' has no index: query in chunks, staying under SQLite's variable limit
+        for (chunk in guids.chunked(900)) {
+            val placeholders = chunk.joinToString { "?" }
+            val used = col.db.queryScalar("select count() from notes where guid in ($placeholders)", *chunk.toTypedArray())
+            require(used == 0) { "GUID is already in use" }
+        }
     }
 
     /**
@@ -963,6 +986,7 @@ class CardContentProvider : ContentProvider() {
                     val noteTypeId = values!!.getAsLong(FlashCardsContract.Note.MID)
                     val flds = values.getAsString(FlashCardsContract.Note.FLDS)
                     val tags = values.getAsString(FlashCardsContract.Note.TAGS)
+                    requireUnusedGuids(col, listOf(values))
 //                val allowEmpty = AllowEmpty.fromBoolean(values.getAsBoolean(FlashCardsContract.Note.ALLOW_EMPTY))
                     // Create empty note
                     val newNote = Note.fromNotetypeId(col, noteTypeId)
