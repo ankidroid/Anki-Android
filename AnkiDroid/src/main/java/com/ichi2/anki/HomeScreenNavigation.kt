@@ -200,9 +200,18 @@ private fun showTab(item: NavigationItem) {
     }
 }
 
+/**
+ * Refreshes the Browse tab if the collection was replaced while it was open, for example by
+ * restoring a backup or a full sync started while the tab is on screen
+ */
+fun DeckPicker.refreshBrowserIfCollectionReplaced() {
+    if (supportFragmentManager.findFragmentByTag(NavigationItem.BROWSER.tag) == null) return
+    context(this) { ensureBrowserViewModel() }.refreshIfCollectionReplaced()
+}
+
 /** Create CardBrowserViewModel before the fragment accesses it via activityViewModels() */
 context(deckPicker: DeckPicker)
-private fun ensureBrowserViewModel() {
+private fun ensureBrowserViewModel(): CardBrowserViewModel =
     ViewModelProvider(
         deckPicker.viewModelStore,
         CardBrowserViewModel.factory(
@@ -214,7 +223,6 @@ private fun ensureBrowserViewModel() {
         ),
         deckPicker.defaultViewModelCreationExtras,
     )[CardBrowserViewModel::class.java]
-}
 
 context(deckPicker: DeckPicker)
 private fun showBottomNavFragment(
