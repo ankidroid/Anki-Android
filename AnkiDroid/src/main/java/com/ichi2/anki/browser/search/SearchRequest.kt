@@ -5,6 +5,7 @@ package com.ichi2.anki.browser.search
 import androidx.annotation.CheckResult
 import anki.search.SearchNode
 import anki.search.searchNode
+import com.ichi2.anki.CollectionManager.withCol
 import com.ichi2.anki.libanki.Collection
 import com.ichi2.anki.libanki.DeckNameId
 import com.ichi2.anki.libanki.SearchJoiner
@@ -71,15 +72,24 @@ data class SearchRequest(
 /**
  * Uses the deck's current name, as it may have been renamed after it was selected.
  *
+ * A deleted deck matches no cards, as its name may be reused by another deck.
+ *
  * The backend escapes wildcards in deck names, except for a deck named exactly `_*`,
  * which is left as a wildcard matching every deck
  */
 context(col: Collection)
 private fun DeckNameId.toSearchNode(): SearchNode {
-    val currentName = col.decks.nameIfExists(id) ?: name
+    val currentName = col.decks.nameIfExists(id) ?: return searchNode { parsableText = "did:$id" }
     return if (currentName == "_*") {
         searchNode { parsableText = """deck:\_\*""" }
     } else {
         searchNode { deck = currentName }
     }
+}
+
+suspend fun SearchRequest.toTagScopeSearch(): String? {
+    val scope = copyFilters { it.copy(tags = emptyList()) }
+    val matchesEverything = scope.query.isBlank() && scope.filters.activeFilters.isEmpty()
+    if (matchesEverything) return null
+    return withCol { scope.toSearchString().getOrNull()?.value }
 }

@@ -215,6 +215,39 @@ class SwitchProfilesViewModelTest {
     }
 
     @Test
+    fun `a stale switch confirmation does not open the renamed profile`() {
+        val originalWork = createProfile("Work")
+        val switchScreen = viewModel()
+        val renameScreen = viewModel()
+        val original = switchScreen.profiles.value.single { it.id == originalWork }
+        switchScreen.requestSwitch(original)
+        renameScreen.showRenameProfileDialog(original)
+        renameScreen.renameProfile(nameOf("Archive"))
+        createProfile("Work")
+
+        switchScreen.switchProfile()
+
+        assertEquals(ProfileId.DEFAULT.value, lastActiveProfileId, "A stale confirmation should leave the running profile selected")
+        assertEquals(0, restarts)
+    }
+
+    @Test
+    fun `a stale rename confirmation does not rename the renamed profile again`() {
+        val originalWork = createProfile("Work")
+        val firstScreen = viewModel()
+        val secondScreen = viewModel()
+        val original = firstScreen.profiles.value.single { it.id == originalWork }
+        firstScreen.showRenameProfileDialog(original)
+        secondScreen.showRenameProfileDialog(original)
+        secondScreen.renameProfile(nameOf("Archive"))
+        createProfile("Work")
+
+        firstScreen.renameProfile(nameOf("Personal"))
+
+        assertEquals("Archive", profileManager.getAllProfiles()[originalWork]?.displayName?.value)
+    }
+
+    @Test
     fun `confirming a switch saves the profile and restarts the app`() {
         val work = createProfile("Work")
         val viewModel = viewModel()

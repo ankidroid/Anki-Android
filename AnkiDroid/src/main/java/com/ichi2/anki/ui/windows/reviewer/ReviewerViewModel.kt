@@ -107,6 +107,7 @@ class ReviewerViewModel(
     val voiceRecorderEnabledFlow = MutableStateFlow(repository.isRecordVoiceEnabled)
     val whiteboardEnabledFlow = MutableStateFlow(repository.isWhiteboardEnabled)
     val replayVoiceFlow = MutableSharedFlow<Unit>()
+    val gestureFlow = MutableSharedFlow<RawGesture>()
     val timeBoxReachedFlow = MutableSharedFlow<Collection.TimeboxReached>()
     val pageUpFlow = MutableSharedFlow<Unit>()
     val pageDownFlow = MutableSharedFlow<Unit>()
@@ -222,6 +223,7 @@ class ReviewerViewModel(
         } ?: ""
 
         updateNextTimes()
+        autoAdvance.cancelQuestionAction()
         showAnswer()
         loadAndPlayMedia(CardSide.ANSWER)
         if (!autoAdvance.shouldWaitForAudio()) {
@@ -454,6 +456,14 @@ class ReviewerViewModel(
                 onStateMutationCallback()
                 return byteArrayOf()
             }
+            "multiFingerTap" -> {
+                gestureFlow.emit(RawGesture.MultiTouch.fromJson(bytes))
+                return byteArrayOf()
+            }
+            "tapOrSwipe" -> {
+                gestureFlow.emit(RawGesture.TapOrSwipe.fromJson(bytes))
+                return byteArrayOf()
+            }
         }
         return when (uri.backendMethodName) {
             "getSchedulingStatesWithContext" -> getSchedulingStatesWithContext()
@@ -490,7 +500,7 @@ class ReviewerViewModel(
         statesMutationEvalFlow.emit(
             """
             anki.mutateNextCardStates('$stateMutationKey', async (states, customData, ctx) => { $js })
-                .finally(() => fetch("ankidroid/statesMutated", { method: "POST" }));
+                .finally(() => ankidroid.request("statesMutated"));
             """,
         )
     }

@@ -22,11 +22,7 @@ internal object Utils {
     // TODO: Add contract for null -> null and non-null to non-null when kotlin contracts become stable/out of experimental phase
     fun joinFields(list: Array<String>?): String? = list?.joinToString(FIELD_SEPARATOR)
 
-    fun splitFields(fields: String): Array<String> =
-        fields
-            .split(FIELD_SEPARATOR.toRegex())
-            .dropLastWhile { it.isEmpty() }
-            .toTypedArray()
+    fun splitFields(fields: String): Array<String> = fields.split(FIELD_SEPARATOR).toTypedArray()
 
     fun joinTags(tags: Set<String?>?): String {
         if (tags.isNullOrEmpty()) {
