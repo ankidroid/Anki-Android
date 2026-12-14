@@ -68,7 +68,7 @@ class FilteredDeckOptionsViewModel(
             }
             Timber.i("No previous stored state, querying the collection")
             val backendQueryResult = withCol { safeBackendDataQuery(did) }
-            val (filteredDeckData, cardsOptions) =
+            val (filteredDeckData, cardsOptions, isDeckEmpty) =
                 backendQueryResult.getOrElse { throwable ->
                     state.update { Initializing(throwable = throwable) }
                     return@launch
@@ -76,6 +76,7 @@ class FilteredDeckOptionsViewModel(
             filteredDeckData
                 .asInitialState(
                     cardsOptions = cardsOptions,
+                    isDeckEmpty = isDeckEmpty,
                     defaultSearch1 = search,
                     defaultSearch2 = search2,
                 ).apply {
@@ -380,7 +381,7 @@ class FilteredDeckOptionsViewModel(
         }
 
     /** Queries the backend for cards search options and [FilteredDeckForUpdate] guarding against any exception. */
-    private fun Collection.safeBackendDataQuery(did: DeckId): Result<Pair<FilteredDeckForUpdate, List<FilteredDeckOrder>>> =
+    private fun Collection.safeBackendDataQuery(did: DeckId): Result<Triple<FilteredDeckForUpdate, List<FilteredDeckOrder>, Boolean>> =
         try {
             val filteredDeckForUpdate = sched.getOrCreateFilteredDeck(did)
             val fsrsEnabled = config.get<Boolean>("fsrs") ?: false
@@ -389,7 +390,8 @@ class FilteredDeckOptionsViewModel(
                     .filteredDeckOrderLabels()
                     .mapIndexed { index, label -> FilteredDeckOrder(Order.forNumber(index), label) }
                     .filter { fsrsEnabled || it.order !in FSRS_ONLY_ORDERS }
-            Result.success(Pair(filteredDeckForUpdate, cardsOptions))
+            val isDeckEmpty = did != 0L && decks.isEmpty(did)
+            Result.success(Triple(filteredDeckForUpdate, cardsOptions, isDeckEmpty))
         } catch (ex: Exception) {
             Result.failure(ex)
         }
@@ -417,6 +419,7 @@ class FilteredDeckOptionsViewModel(
      */
     private fun FilteredDeckForUpdate.asInitialState(
         cardsOptions: List<FilteredDeckOrder>,
+        isDeckEmpty: Boolean = false,
         defaultSearch1: String? = null,
         defaultSearch2: String? = null,
     ): FilteredDeckOptions {
@@ -432,7 +435,7 @@ class FilteredDeckOptionsViewModel(
             name = this.name,
             title = this.name,
             shouldReschedule = this.config.reschedule,
-            allowEmpty = this.allowEmpty,
+            allowEmpty = this.allowEmpty || isDeckEmpty,
             cardOptions = cardsOptions,
             filter1State =
                 SearchTermState(
