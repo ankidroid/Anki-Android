@@ -5,10 +5,14 @@ package com.ichi2.anki.browser.search
 import androidx.annotation.CheckResult
 import anki.search.SearchNode
 import anki.search.searchNode
+import com.ichi2.anki.AnkiDroidApp
 import com.ichi2.anki.CollectionManager.withCol
+import com.ichi2.anki.CommonString
+import com.ichi2.anki.dialogs.isSearchKeywordDeckName
 import com.ichi2.anki.libanki.Collection
 import com.ichi2.anki.libanki.DeckNameId
 import com.ichi2.anki.libanki.SearchJoiner
+import com.ichi2.anki.libanki.exception.InvalidSearchException
 
 /**
  * Represents a search in the [com.ichi2.anki.CardBrowser].
@@ -80,11 +84,24 @@ data class SearchRequest(
 context(col: Collection)
 private fun DeckNameId.toSearchNode(): SearchNode {
     val currentName = col.decks.nameIfExists(id) ?: return searchNode { parsableText = "did:$id" }
+    if (currentName.isSearchKeywordDeckName()) throw DeckNameIsSearchKeywordException(currentName)
     return if (currentName == "_*") {
         searchNode { parsableText = """deck:\_\*""" }
     } else {
         searchNode { deck = currentName }
     }
+}
+
+/**
+ * A deck named 'current' or 'filtered' can't be searched by name, see [isSearchKeywordDeckName].
+ * The user is asked to rename it instead.
+ */
+class DeckNameIsSearchKeywordException(
+    val deckName: String,
+) : InvalidSearchException(IllegalArgumentException("deck:$deckName is a search keyword")) {
+    // the search is built without a Context, so the message is localized when it's shown
+    override val message: String
+        get() = AnkiDroidApp.appResources.getString(CommonString.error_search_deck_name_is_keyword, deckName)
 }
 
 suspend fun SearchRequest.toTagScopeSearch(): String? {

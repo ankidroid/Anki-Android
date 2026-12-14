@@ -125,6 +125,9 @@ enum class SearchInputError {
 enum class FilteredNameInputError {
     Empty,
     AlreadyExists,
+
+    /** 'current' or 'filtered', which have a special meaning in searches */
+    SearchKeyword,
 }
 
 /** Type of custom delays the user can set. */
