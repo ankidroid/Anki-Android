@@ -125,11 +125,13 @@ fun AnkiDroidDialogLayout(
         ) { (titles, bodies, actionRows), constraints ->
             val childConstraints = constraints.copy(minHeight = 0)
             val actions = actionRows.single().measure(childConstraints)
-            val title = titles.singleOrNull()?.measure(childConstraints)
+            val preferredHeight = preferredMinimumBodyHeight.roundToPx()
+            val maxTitleHeight = viewportHeight - actions.height - preferredHeight
+            val titleHeightLimit = if (maxTitleHeight >= preferredHeight) maxTitleHeight else viewportHeight
+            val title = titles.singleOrNull()?.measure(childConstraints.copy(maxHeight = titleHeightLimit))
             val titleHeight = title?.height ?: 0
             val remainingHeight = (viewportHeight - actions.height - titleHeight).coerceAtLeast(0)
             val bodyContent = bodies.single()
-            val preferredHeight = preferredMinimumBodyHeight.roundToPx()
             val bodyNeedsMoreSpace =
                 remainingHeight < preferredHeight && bodyContent.minIntrinsicHeight(childConstraints.maxWidth) > remainingHeight
             val bodyHeight =
