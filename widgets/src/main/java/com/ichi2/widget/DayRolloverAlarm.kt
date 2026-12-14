@@ -24,6 +24,7 @@ import com.ichi2.anki.libanki.sched.Scheduler
 import com.ichi2.anki.observability.ChangeManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import timber.log.Timber
 import java.util.Date
 import kotlin.time.Duration.Companion.milliseconds
@@ -62,11 +63,10 @@ class DayRolloverAlarm : AnkiBroadcastReceiver() {
          * Set an alarm at the next `dayCutoff`.
          * Idempotent (repeated calls update the existing pending intent).
          */
-        fun scheduleNext(context: Context) {
+        fun scheduleNext(context: Context): Job =
             applicationScope.launchCatchingIoWithReport("DayRolloverAlarm::scheduleNext") {
                 scheduleNextInternal(context)
             }
-        }
 
         @VisibleForTesting
         suspend fun scheduleNextInternal(context: Context) {
@@ -120,7 +120,7 @@ class DayRolloverAlarm : AnkiBroadcastReceiver() {
 private fun CoroutineScope.launchCatchingIoWithReport(
     origin: String,
     block: suspend () -> Unit,
-) {
+): Job =
     launchCatching(Dispatchers.IO, errorMessageHandler = { msg ->
         CrashReportService.sendExceptionReport(
             e = ManuallyReportedException(msg),
@@ -130,4 +130,3 @@ private fun CoroutineScope.launchCatchingIoWithReport(
     }) {
         block()
     }
-}
