@@ -26,6 +26,7 @@ import com.ichi2.anki.exception.UserSubmittedException
 import com.ichi2.anki.servicelayer.ThrowableFilterService
 import com.ichi2.utils.WebViewDebugging.setDataDirectorySuffix
 import org.acra.ACRA
+import org.acra.ErrorReporter
 import org.acra.ReportField
 import org.acra.config.CoreConfigurationBuilder
 import org.acra.config.DialogConfigurationBuilder
@@ -33,8 +34,11 @@ import org.acra.config.HttpSenderConfigurationBuilder
 import org.acra.config.LimiterConfigurationBuilder
 import org.acra.config.LimiterData
 import org.acra.config.ToastConfigurationBuilder
+import org.acra.file.CrashReportPersister
+import org.acra.file.ReportLocator
 import org.acra.sender.HttpSender
 import timber.log.Timber
+import java.io.File
 
 private object AcraCrashReporter : CrashReporter {
     /** Our ACRA configurations, initialized during Application.onCreate()  */
@@ -62,6 +66,7 @@ private object AcraCrashReporter : CrashReporter {
     lateinit var acraCoreConfigBuilder: CoreConfigurationBuilder
         private set
     private lateinit var application: Application
+    private val reporters = mutableListOf<ErrorReporter>()
     private const val WEBVIEW_VER_NAME = "WEBVIEW_VER_NAME"
     private const val MIN_INTERVAL_MS = 60000
     private const val EXCEPTION_MESSAGE = "Exception report sent by user manually. See: 'Comment/USER_COMMENT'"
@@ -129,15 +134,17 @@ private object AcraCrashReporter : CrashReporter {
                         .withText(toastText)
                         .withEnabled(true)
                         .build(),
+                    // DEFECT: #23770 failedReportLimit counts all profiles' approved reports, so one profile's backlog blocks the rest
                     LimiterConfigurationBuilder()
                         .withExceptionClassLimit(1000)
                         .withStacktraceLimit(1)
-                        .withDeleteReportsOnAppUpdate(true)
-                        .withResetLimitsOnAppUpdate(true)
+                        .withDeleteReportsOnAppUpdate(false)
+                        .withResetLimitsOnAppUpdate(false)
                         .withEnabled(true)
                         .build(),
                 )
         ACRA.init(application, builder)
+        reporters += ACRA.errorReporter
         acraCoreConfigBuilder = builder
         fetchWebViewInformation().let {
             ACRA.errorReporter.putCustomData(WEBVIEW_VER_NAME, it[WEBVIEW_VER_NAME] ?: "")
@@ -185,6 +192,7 @@ private object AcraCrashReporter : CrashReporter {
             // Set the ACRA disable value
             if (value == FEEDBACK_REPORT_NEVER) {
                 putBoolean(ACRA.PREF_DISABLE_ACRA, true)
+                reporters.forEach { it.setEnabled(false) }
             } else {
                 putBoolean(ACRA.PREF_DISABLE_ACRA, false)
                 // Switch between auto-report via toast and manual report via dialog
@@ -192,7 +200,6 @@ private object AcraCrashReporter : CrashReporter {
                     dialogEnabled = false
                     toastText = ToastType.AUTO_TOAST.getToastMessage(application)
                 } else if (value == FEEDBACK_REPORT_ASK) {
-                    createAcraCoreConfigBuilder()
                     dialogEnabled = true
                     toastText = ToastType.MANUAL_TOAST.getToastMessage(application)
                 }
@@ -325,6 +332,7 @@ private object AcraCrashReporter : CrashReporter {
         newValue: String,
     ) {
         setReportingMode(newValue)
+        if (newValue == FEEDBACK_REPORT_NEVER) deleteApprovedCrashReports(ctx)
         // If the user changed error reporting, make sure future reports have a chance to post
         deleteLimiterData(ctx)
         // We also need to re-chain our UncaughtExceptionHandlers
@@ -347,6 +355,7 @@ private object AcraCrashReporter : CrashReporter {
             val sendStatus = sendReportFor(ankiActivity)
             dialogEnabled = false
             createAcraCoreConfigBuilder()
+            reporters.forEach { it.setEnabled(false) }
             preferences.edit { putBoolean(ACRA.PREF_DISABLE_ACRA, true) }
             sendStatus
         } else {
@@ -394,6 +403,17 @@ fun initializeAcraCrashReporter() {
 }
 
 fun isAcraSenderProcess(): Boolean = AcraCrashReporter.isProperServiceProcess()
+
+fun deleteApprovedCrashReports(
+    context: Context,
+    profileFilesDir: File = context.filesDir,
+) {
+    val profileFolder = profileFilesDir.parentFile?.name ?: return
+    for (report in ReportLocator(context).approvedReports) {
+        val reportFilesDir = runCatching { CrashReportPersister().load(report).getString(ReportField.FILE_PATH) }.getOrNull() ?: continue
+        if (File(reportFilesDir).parentFile?.name == profileFolder) report.delete()
+    }
+}
 
 @VisibleForTesting(otherwise = VisibleForTesting.NONE)
 val CrashReportService.acraCoreConfigBuilder: CoreConfigurationBuilder
