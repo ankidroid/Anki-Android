@@ -21,7 +21,7 @@ class Note : Cloneable {
      */
     var id: NoteId = 0L
 
-    /** Only takes effect if set before [Collection.addNote] */
+    /** Set before [Collection.addNote] to choose the guid. [Collection.updateNote] also saves a changed guid */
     var guId: String? = null
     private var _notetype: NotetypeJson? = null
 
