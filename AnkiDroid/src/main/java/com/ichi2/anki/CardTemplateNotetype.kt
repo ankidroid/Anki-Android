@@ -65,13 +65,6 @@ class CardTemplateNotetype(
             notetype.css = value
         }
 
-    fun updateTemplate(
-        ordinal: Int,
-        template: CardTemplate,
-    ) {
-        notetype.templates[ordinal] = template
-    }
-
     fun addNewTemplate() {
         Timber.d("addNewTemplate()")
         originalTemplateOrds.add(null)

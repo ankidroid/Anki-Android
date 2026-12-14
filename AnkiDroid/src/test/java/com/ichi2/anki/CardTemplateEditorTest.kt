@@ -1394,6 +1394,100 @@ class CardTemplateEditorTest : RobolectricTest() {
         assertEquals("Only the deleted card type's card should be removed", listOf(reverseCardId), note.cids())
     }
 
+    @Test
+    fun `selecting a card type updates the ViewModel`() {
+        withCardTemplateEditor(col.notetypes.basicAndReversed) {
+            selectTab(1)
+            advanceRobolectricLooper()
+
+            val state = viewModel.state.value
+            assertTrue("The editor should be loaded, was $state", state is CardTemplateEditorState.Loaded)
+            assertEquals("The selected card type", 1, (state as CardTemplateEditorState.Loaded).currentTemplateOrd)
+        }
+    }
+
+    @Test
+    fun `typing edits the selected card type and view`() {
+        val original = col.notetypes.basicAndReversed
+        withCardTemplateEditor(original) {
+            selectTab(1)
+            advanceRobolectricLooper()
+
+            // the second card type's page: `editText` finds the first page
+            val page = currentFragment!!.binding
+            page.bottomNavigation.selectedItemId = R.id.back_edit
+            page.editText.setText("edited back")
+            page.bottomNavigation.selectedItemId = R.id.styling_edit
+            page.editText.setText("edited styling")
+
+            val edited = tempNoteType!!.notetype
+            assertEquals("The second card type's back", "edited back", edited.templates[1].afmt)
+            assertEquals("The second card type's front", original.templates[1].qfmt, edited.templates[1].qfmt)
+            assertEquals("The first card type's back", original.templates[0].afmt, edited.templates[0].afmt)
+            assertEquals("The styling", "edited styling", edited.css)
+            assertTrue("The edits are unsaved", noteTypeHasChanged())
+        }
+    }
+
+    /**
+     * Regression: a save which completes while the editor is in the background must still close it.
+     *
+     * The save runs in a coroutine, so it can complete after the user leaves the app, for example
+     * by pressing Home while the 'saving' progress dialog shows. Saving moves the ViewModel to
+     * `Finished`, which the activity only collected while STARTED: a stopped editor stayed open.
+     * The ViewModel no longer holds the edits, but still holds the note type as it was loaded. A
+     * configuration change before returning then recreated the editor showing the note type from
+     * before the save, and saving it again reverted the first save.
+     *
+     * Correct behaviour: the editor finishes once the save completes, also while it is stopped,
+     * as it did when the fragment called `finish()` directly.
+     */
+    @Test
+    fun `a save which completes in the background closes the editor`() {
+        val noteTypeId = col.notetypes.basic.id
+        val intent = CardEditor(ntid = noteTypeId).toIntent(targetContext)
+        val controller = startActivityControllerNormallyOpenCollectionWithIntent(CardTemplateEditor::class.java, intent)
+        val editor = controller.get()
+        // An unsaved edit, so saving writes to the collection rather than just closing the editor.
+        // 'Basic' has a single card type, so `editText` is the selected page's front template.
+        editor.editText.setText("{{Front}} saved in the background")
+        advanceRobolectricLooper()
+        assertTrue("The edit is unsaved", editor.noteTypeHasChanged())
+
+        // Leave the app before the save completes. The test collection completes the save as soon
+        // as it starts, so stopping first models a save which completes after the user pressed Home.
+        controller.pause().stop()
+        editor.currentFragment!!.saveNoteType()
+        advanceRobolectricLooper()
+
+        assertEquals(
+            "The save completes in the background",
+            "{{Front}} saved in the background",
+            col.notetypes
+                .get(noteTypeId)!!
+                .templates[0]
+                .qfmt,
+        )
+        // Fails on the buggy revision: `Finished` was only acted on while the editor was STARTED
+        assertTrue("A completed save should close the editor, even while it is stopped", editor.isFinishing)
+    }
+
+    @Test
+    fun `the ViewModel keeps the edited note type across recreation`() {
+        val intent = CardEditor(ntid = col.notetypes.basic.id).toIntent(targetContext)
+        val controller = startActivityControllerNormallyOpenCollectionWithIntent(CardTemplateEditor::class.java, intent)
+        val edited = controller.get().tempNoteType
+
+        controller.recreate()
+        advanceRobolectricLooper()
+
+        assertNotNull("The note type should be loaded", edited)
+        assertTrue("The edited note type should be retained", edited === controller.get().tempNoteType)
+    }
+
+    private val CardTemplateEditor.viewModel
+        get() = ViewModelProvider(this)[CardTemplateEditorViewModel::class.java]
+
     private fun CardTemplateEditor.deleteSelectedCardType() {
         assertTrue("Unable to delete the card type", shadowOf(this).clickMenuItem(R.id.action_delete))
         advanceRobolectricLooper()
