@@ -391,25 +391,31 @@ open class CardBrowser :
     }
 
     private fun showSaveChangesDialog(destination: NoteEditorDestination) {
-        DiscardChangesDialog.showDialog(
-            context = this,
-            positiveButtonText = this.getString(CommonString.save),
-            negativeButtonText = this.getString(CommonString.discard),
-            // The neutral button allows the user to back out of the action,
-            // e.g., if they accidentally triggered a navigation or card selection.
-            neutralButtonText = this.getString(CommonString.dialog_cancel),
-            message = this.getString(CommonString.save_changes_message),
-            positiveMethod = {
-                launchCatchingTask {
-                    fragment?.saveNote()
+        viewModel.onPaneChangePrompted(displayedCard = fragment?.currentEditedCard)
+        val dialog =
+            DiscardChangesDialog.showDialog(
+                context = this,
+                positiveButtonText = this.getString(CommonString.save),
+                negativeButtonText = this.getString(CommonString.discard),
+                // The neutral button allows the user to back out of the action,
+                // e.g., if they accidentally triggered a navigation or card selection.
+                neutralButtonText = this.getString(CommonString.dialog_cancel),
+                message = this.getString(CommonString.save_changes_message),
+                positiveMethod = {
+                    viewModel.onPaneChangeConfirmed()
+                    launchCatchingTask {
+                        fragment?.saveNote()
+                        loadNoteEditorFragment(destination)
+                    }
+                },
+                negativeMethod = {
+                    viewModel.onPaneChangeConfirmed()
                     loadNoteEditorFragment(destination)
-                }
-            },
-            negativeMethod = {
-                loadNoteEditorFragment(destination)
-            },
-            neutralMethod = {},
-        )
+                },
+                neutralMethod = { viewModel.onPaneChangeCancelled() },
+            )
+        // back press or tapping outside the dialog keeps the changes, like the Cancel button
+        dialog.setOnCancelListener { viewModel.onPaneChangeCancelled() }
     }
 
     private fun loadNoteEditorFragment(destination: NoteEditorDestination) {
