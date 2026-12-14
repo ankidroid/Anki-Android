@@ -119,7 +119,7 @@ okhttp = "5.5.1"
 # https://github.com/JakeWharton/ProcessPhoenix/releases
 processPhoenix = "3.0.0"
 # https://github.com/protocolbuffers/protobuf/releases
-protobufKotlinLite = "4.36.2"
+protobufKotlinLite = "4.37.0"
 # ../AnkiDroid/robolectricDownload.gradle may need changes - read instructions in that file
 robolectric = "4.18.1"
 # https://github.com/takahirom/roborazzi/releases
