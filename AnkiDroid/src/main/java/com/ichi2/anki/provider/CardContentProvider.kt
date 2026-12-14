@@ -853,6 +853,8 @@ class CardContentProvider : ContentProvider() {
      * @param values for notes uri, it is acceptable for values to contain null items. Such items will be skipped
      * @return number of notes added (does not include existing notes that were updated)
      */
+    // synchronized: another insert must not add a guid between the guid check and the insert
+    @Synchronized
     override fun bulkInsert(
         uri: Uri,
         values: Array<ContentValues>,
@@ -967,6 +969,8 @@ class CardContentProvider : ContentProvider() {
         return result
     }
 
+    // synchronized: another insert must not add a guid between the guid check and the insert
+    @Synchronized
     override fun insert(
         uri: Uri,
         values: ContentValues?,

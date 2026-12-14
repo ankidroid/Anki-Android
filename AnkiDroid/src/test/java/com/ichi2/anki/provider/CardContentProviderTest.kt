@@ -14,6 +14,8 @@ import com.ichi2.anki.RobolectricTest
 import com.ichi2.anki.libanki.Utils
 import com.ichi2.testutils.EmptyApplication
 import com.ichi2.testutils.grantPermissions
+import io.mockk.every
+import io.mockk.spyk
 import org.junit.Before
 import org.junit.Test
 import org.junit.experimental.categories.Category
@@ -21,6 +23,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowBinder
+import kotlin.concurrent.thread
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
@@ -117,6 +120,32 @@ class CardContentProviderTest : RobolectricTest() {
         }
 
         assertEquals(0L, col.db.queryLongScalar("select count() from notes where trim(guid) = ''"))
+    }
+
+    @Test
+    fun `concurrent inserts of one new guid store at most one note`() {
+        // finish provider startup, so a call from another thread doesn't wait for the main looper
+        advanceRobolectricLooper()
+        val racingCol = spyk(col)
+        CollectionManager.setColForTests(racingCol)
+        var racer: Thread? = null
+        every { racingCol.addNote(any(), any()) } answers {
+            if (racer == null) {
+                // another client inserts the same guid after this insert passed validation
+                val other = thread { runCatching { provider.insert(notesUri(), noteValues("b", "race-guid")) } }
+                racer = other
+                // wait until it has finished, or is blocked behind this insert
+                var waits = 0
+                while (other.isAlive && other.state != Thread.State.BLOCKED && waits++ < 1_000) Thread.sleep(10)
+            }
+            callOriginal()
+        }
+
+        runCatching { provider.insert(notesUri(), noteValues("a", "race-guid")) }
+        racer?.join(10_000)
+
+        assertTrue(racer?.isAlive == false, "the racing insert finished")
+        assertTrue(notesWithGuid("race-guid") <= 1, "notes stored with the raced guid")
     }
 
     private fun notesUri(withDeck: Boolean = false) =
