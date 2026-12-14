@@ -81,7 +81,7 @@ class StudyOptionsFragment :
 
     private var shownState: StudyOptionsState = StudyOptionsState.Loading
 
-    @VisibleForTesting
+    /** The deck whose name the fragment shows: `null` while loading. */
     val shownDeckId: DeckId? get() = shownState.deckIdOrNull()
 
     private lateinit var deckInfoLayout: Group
