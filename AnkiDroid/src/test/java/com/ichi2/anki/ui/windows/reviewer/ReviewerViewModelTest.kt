@@ -11,10 +11,17 @@ import app.cash.turbine.test
 import com.ichi2.anki.RobolectricTest
 import com.ichi2.anki.common.preferences.sharedPrefs
 import com.ichi2.anki.common.utils.ext.cardStateCustomizer
+import com.ichi2.anki.libanki.DeckConfig
 import com.ichi2.anki.preferences.reviewer.ViewerAction
+import com.ichi2.anki.ui.windows.reviewer.autoadvance.QuestionAction
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import org.json.JSONTokener
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
@@ -27,6 +34,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 
 @RunWith(AndroidJUnit4::class)
 class ReviewerViewModelTest : RobolectricTest() {
@@ -134,6 +142,38 @@ class ReviewerViewModelTest : RobolectricTest() {
             viewModel.onStateMutationCallback()
             advanceUntilIdle()
             assertEquals(1, col.getCard(card.id).reps)
+        }
+
+    @Test
+    fun `showing the answer during its audio cancels the question timer`() =
+        runTest {
+            addBasicNote("question", "[sound:answer.mkv]")
+            updateDeckConfig(col.decks.selected()) {
+                autoplay = true
+                secondsToShowQuestion = 1.0
+                secondsToShowAnswer = 0.0
+                jsonObject.put(DeckConfig.QUESTION_ACTION, QuestionAction.SHOW_REMINDER.code)
+                jsonObject.put("waitForAudio", true)
+            }
+            val viewModel = ReviewerViewModel(SavedStateHandle()).also { viewModelStore.put("reviewer", it) }
+            val feedback = mutableListOf<String>()
+            backgroundScope.launch(start = CoroutineStart.UNDISPATCHED) {
+                viewModel.actionFeedbackFlow.collect { feedback.add(it) }
+            }
+            viewModel.onPageFinished(false)
+            advanceUntilIdle()
+            viewModel.executeAction(ViewerAction.TOGGLE_AUTO_ADVANCE)
+            runCurrent()
+            feedback.clear()
+
+            viewModel.onShowAnswer()
+            runCurrent()
+            assertTrue(viewModel.showingAnswer.value)
+            assertTrue(viewModel.cardMediaPlayer.isPlaying, "the answer audio should be playing")
+            advanceTimeBy(2.seconds)
+            runCurrent()
+
+            assertEquals(emptyList(), feedback, "the question timer acted while the answer was shown")
         }
 
     @Test

@@ -58,8 +58,12 @@ class AutoAdvance(
 
     suspend fun shouldWaitForAudio() = settings.await().waitForAudio
 
-    fun cancelQuestionAndAnswerActionJobs() {
+    fun cancelQuestionAction() {
         questionActionJob?.cancel()
+    }
+
+    fun cancelQuestionAndAnswerActionJobs() {
+        cancelQuestionAction()
         answerActionJob?.cancel()
     }
 
@@ -83,7 +87,7 @@ class AutoAdvance(
     }
 
     suspend fun onShowAnswer() {
-        questionActionJob?.cancel()
+        cancelQuestionAction()
         if (!durationToShowAnswerFor().isPositive() || !isEnabled) return
 
         answerActionJob =
