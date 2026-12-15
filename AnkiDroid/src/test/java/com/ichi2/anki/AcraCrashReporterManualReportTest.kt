@@ -72,8 +72,8 @@ class AcraCrashReporterManualReportTest : AndroidTest {
         originalReportMode = prefs.getString(FEEDBACK_REPORT_KEY, null)
         hasOriginalAcraDisabled = prefs.contains(ACRA.PREF_DISABLE_ACRA)
         originalAcraDisabled = prefs.getBoolean(ACRA.PREF_DISABLE_ACRA, true)
-        hasOriginalAutoReport = prefs.contains(AUTOREPORT_CHECKBOX_KEY)
-        originalAutoReport = prefs.getBoolean(AUTOREPORT_CHECKBOX_KEY, false)
+        hasOriginalAutoReport = prefs.contains(PREF_AUTOREPORT_CHECKBOX)
+        originalAutoReport = prefs.getBoolean(PREF_AUTOREPORT_CHECKBOX, false)
 
         CrashReportService.deleteLimiterData(targetContext)
         errorReporter = mockk(relaxed = true)
@@ -110,9 +110,9 @@ class AcraCrashReporterManualReportTest : AndroidTest {
                 remove(ACRA.PREF_DISABLE_ACRA)
             }
             if (hasOriginalAutoReport) {
-                putBoolean(AUTOREPORT_CHECKBOX_KEY, originalAutoReport)
+                putBoolean(PREF_AUTOREPORT_CHECKBOX, originalAutoReport)
             } else {
-                remove(AUTOREPORT_CHECKBOX_KEY)
+                remove(PREF_AUTOREPORT_CHECKBOX)
             }
         }
         unmockkConstructor(CrashReportDialogHelper::class)
@@ -280,7 +280,7 @@ class AcraCrashReporterManualReportTest : AndroidTest {
     fun `confirming manual report in Never keeps preference as Never when checkbox is unchecked`() {
         targetContext.sharedPrefs().edit {
             putString(FEEDBACK_REPORT_KEY, FEEDBACK_REPORT_NEVER)
-            putBoolean(AUTOREPORT_CHECKBOX_KEY, true)
+            putBoolean(PREF_AUTOREPORT_CHECKBOX, true)
         }
         mockCrashReportDialogHelper()
 
@@ -294,14 +294,14 @@ class AcraCrashReporterManualReportTest : AndroidTest {
         ShadowLooper.idleMainLooper()
 
         assertEquals(FEEDBACK_REPORT_NEVER, targetContext.sharedPrefs().getString(FEEDBACK_REPORT_KEY, null))
-        assertFalse(targetContext.sharedPrefs().getBoolean(AUTOREPORT_CHECKBOX_KEY, true))
+        assertFalse(targetContext.sharedPrefs().getBoolean(PREF_AUTOREPORT_CHECKBOX, true))
     }
 
     @Test
     fun `explicitly checking automatic reporting checkbox in Never opts into Always`() {
         targetContext.sharedPrefs().edit {
             putString(FEEDBACK_REPORT_KEY, FEEDBACK_REPORT_NEVER)
-            remove(AUTOREPORT_CHECKBOX_KEY)
+            remove(PREF_AUTOREPORT_CHECKBOX)
         }
         mockCrashReportDialogHelper()
 
@@ -316,14 +316,14 @@ class AcraCrashReporterManualReportTest : AndroidTest {
         ShadowLooper.idleMainLooper()
 
         assertEquals(FEEDBACK_REPORT_ALWAYS, targetContext.sharedPrefs().getString(FEEDBACK_REPORT_KEY, null))
-        assertTrue(targetContext.sharedPrefs().getBoolean(AUTOREPORT_CHECKBOX_KEY, false))
+        assertTrue(targetContext.sharedPrefs().getBoolean(PREF_AUTOREPORT_CHECKBOX, false))
     }
 
     @Test
     fun `confirming report in Ask defaults checkbox to unchecked and preserves Ask`() {
         targetContext.sharedPrefs().edit {
             putString(FEEDBACK_REPORT_KEY, FEEDBACK_REPORT_ASK)
-            remove(AUTOREPORT_CHECKBOX_KEY)
+            remove(PREF_AUTOREPORT_CHECKBOX)
         }
         mockCrashReportDialogHelper()
 
@@ -478,6 +478,6 @@ class AcraCrashReporterManualReportTest : AndroidTest {
     }
 
     companion object {
-        private const val AUTOREPORT_CHECKBOX_KEY = "autoreportCheckboxValue"
+        private const val PREF_AUTOREPORT_CHECKBOX = "autoreportCheckboxValue"
     }
 }
