@@ -1,0 +1,245 @@
+diff --git a/Cargo.lock b/Cargo.lock
+index bd5cecf..b333810 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -102,12 +102,14 @@ dependencies = [
+  "fnv",
+  "fsrs",
+  "futures",
++ "half",
+  "hex",
+  "htmlescape",
+  "hyper",
+  "id_tree",
+  "inflections",
+  "itertools 0.14.0",
++ "libc",
+  "nom",
+  "num_cpus",
+  "num_enum",
+@@ -827,6 +829,12 @@ version = "0.8.21"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "d0a5c400df2834b80a4c3327b3aad3a4c4cd4de0629063962b03235697506a28"
+
++[[package]]
++name = "crunchy"
++version = "0.2.4"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "460fbee9c2c2f33933d720630a6a0bac33ba7053db5344fac858d4b8952d77d5"
++
+ [[package]]
+ name = "crypto-common"
+ version = "0.1.6"
+@@ -1387,6 +1395,17 @@ version = "0.3.2"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "a8d1add55171497b4705a648c6b583acafb01d58050a51727785f0b2c8e0a2b2"
+
++[[package]]
++name = "half"
++version = "2.7.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "6ea2d84b969582b4b1864a92dc5d27cd2b77b622a8d79306834f1be5ba20d84b"
++dependencies = [
++ "cfg-if",
++ "crunchy",
++ "zerocopy",
++]
++
+ [[package]]
+ name = "hashbrown"
+ version = "0.15.2"
+@@ -4831,18 +4850,18 @@ dependencies = [
+
+ [[package]]
+ name = "zerocopy"
+-version = "0.8.24"
++version = "0.8.48"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "2586fea28e186957ef732a5f8b3be2da217d65c5969d4b1e17f973ebbe876879"
++checksum = "eed437bf9d6692032087e337407a86f04cd8d6a16a37199ed57949d415bd68e9"
+ dependencies = [
+  "zerocopy-derive",
+ ]
+
+ [[package]]
+ name = "zerocopy-derive"
+-version = "0.8.24"
++version = "0.8.48"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "a996a8f63c5c4448cd959ac1bab0aaa3306ccfd060472f85943ee0750f0169be"
++checksum = "70e3cd084b1788766f53af483dd21f93881ff30d7320490ec3ef7526d203bad4"
+ dependencies = [
+  "proc-macro2",
+  "quote",
+diff --git a/anki/rslib/Cargo.toml b/anki/rslib/Cargo.toml
+--- a/anki/rslib/Cargo.toml
++++ b/anki/rslib/Cargo.toml
+@@ -90,7 +90,9 @@
+ rayon.workspace = true
+ regex.workspace = true
+ reqwest.workspace = true
+-rusqlite.workspace = true
++rusqlite = { workspace = true, features = ["blob"] }
++half = "2.7.1"
++libc = "0.2"
+ rustls-pemfile.workspace = true
+ same-file.workspace = true
+ scopeguard.workspace = true
+diff --git a/anki/rslib/src/lib.rs b/anki/rslib/src/lib.rs
+--- a/anki/rslib/src/lib.rs
++++ b/anki/rslib/src/lib.rs
+@@ -34,6 +34,8 @@
+ pub mod prelude;
+ mod progress;
+ pub mod revlog;
++mod rwkv;
++mod rwkv_android;
+ pub mod scheduler;
+ pub mod search;
+ pub mod serde;
+diff --git a/anki/rslib/src/collection/mod.rs b/anki/rslib/src/collection/mod.rs
+--- a/anki/rslib/src/collection/mod.rs
++++ b/anki/rslib/src/collection/mod.rs
+@@ -125,6 +125,7 @@
+
+ #[derive(Debug, Default)]
+ pub struct CollectionState {
++    pub(crate) rwkv: Option<crate::rwkv_android::Session>,
+     pub(crate) undo: UndoManager,
+     pub(crate) notetype_cache: HashMap<NotetypeId, Arc<Notetype>>,
+     pub(crate) deck_cache: HashMap<DeckId, Arc<Deck>>,
+diff --git a/anki/rslib/src/scheduler/answering/mod.rs b/anki/rslib/src/scheduler/answering/mod.rs
+--- a/anki/rslib/src/scheduler/answering/mod.rs
++++ b/anki/rslib/src/scheduler/answering/mod.rs
+@@ -237,8 +237,13 @@
+         card: Card,
+     ) -> Result<(SchedulingStates, Card)> {
+         let note_id = card.note_id;
+-        let ctx = self.card_state_updater(card)?;
++        let mut ctx = self.card_state_updater(card)?;
+         let current = ctx.current_card_state();
++        if !matches!(current, CardState::Filtered(FilteredState::Preview(_))) {
++            if let Some(states) = &mut ctx.fsrs_next_states {
++                self.apply_rwkv_curve(&ctx.card, &ctx.config, ctx.timing, states)?;
++            }
++        }
+
+         let load_balancer_ctx = if let Some(load_balancer) = self
+             .state
+diff --git a/anki/rslib/src/scheduler/queue/mod.rs b/anki/rslib/src/scheduler/queue/mod.rs
+--- a/anki/rslib/src/scheduler/queue/mod.rs
++++ b/anki/rslib/src/scheduler/queue/mod.rs
+@@ -204,12 +204,22 @@
+     /// except card answers, so unless you are modifying state outside of a
+     /// transaction, you probably don't need this.
+     pub(crate) fn clear_study_queues(&mut self) {
++        self.state.rwkv = None;
+         self.state.card_queues = None;
+     }
+
+     pub(crate) fn maybe_clear_study_queues_after_op(&mut self, op: &OpChanges) {
+-        if op.op != Op::AnswerCard && op.requires_study_queue_rebuild() {
+-            self.state.card_queues = None;
++        if op.op == Op::AnswerCard && !self.undoing_or_redoing() {
++            if let Some(session) = self.state.rwkv.as_mut() {
++                session.changed = true;
++                if session.instant_enabled() {
++                    self.state.card_queues = None;
++                }
++            }
++        } else if (op.op != Op::AnswerCard && op.requires_study_queue_rebuild())
++            || (self.state.rwkv.is_some() && self.undoing_or_redoing())
++        {
++            self.clear_study_queues();
+         }
+     }
+
+diff --git a/anki/rslib/src/scheduler/queue/builder/gathering.rs b/anki/rslib/src/scheduler/queue/builder/gathering.rs
+--- a/anki/rslib/src/scheduler/queue/builder/gathering.rs
++++ b/anki/rslib/src/scheduler/queue/builder/gathering.rs
+@@ -36,11 +36,16 @@
+         if self.limits.root_limit_reached(LimitKind::Review) {
+             return Ok(());
+         }
++        let instant = match kind {
++            DueCardKind::Review => col.rwkv_due(self.context.timing, true)?,
++            DueCardKind::Learning => None,
++        };
+         col.storage.for_each_due_card_in_active_decks(
+             self.context.timing,
+             self.context.sort_options.review_order,
+             kind,
+             self.context.fsrs,
++            instant.as_ref(),
+             |card| {
+                 if self.limits.root_limit_reached(LimitKind::Review) {
+                     return Ok(false);
+diff --git a/anki/rslib/src/storage/card/mod.rs b/anki/rslib/src/storage/card/mod.rs
+--- a/anki/rslib/src/storage/card/mod.rs
++++ b/anki/rslib/src/storage/card/mod.rs
+@@ -283,6 +283,7 @@
+         order: ReviewCardOrder,
+         kind: DueCardKind,
+         fsrs: bool,
++        instant: Option<&crate::rwkv_android::InstantDue>,
+         mut func: F,
+     ) -> Result<()>
+     where
+@@ -298,9 +299,11 @@
+             DueCardKind::Review => CardQueue::Review,
+             DueCardKind::Learning => CardQueue::DayLearn,
+         };
+-        let mut rows = stmt.query(params![queue as i8, timing.days_elapsed])?;
++        let cutoff = if instant.is_some() { i32::MAX as u32 } else { timing.days_elapsed };
++        let mut rows = stmt.query(params![queue as i8, cutoff])?;
++        let mut candidates = Vec::new();
+         while let Some(row) = rows.next()? {
+-            if !func(DueCard {
++            let card = DueCard {
+                 id: row.get(0)?,
+                 note_id: row.get(1)?,
+                 due: row.get(2).ok().unwrap_or_default(),
+@@ -309,8 +312,21 @@
+                 original_deck_id: row.get(6)?,
+                 reps: row.get(7)?,
+                 kind,
+-            })? {
++            };
++            if let Some(instant) = instant {
++                if instant.includes(&card, timing.days_elapsed) {
++                    candidates.push(card);
++                }
++            } else if !func(card)? {
+                 break;
++            }
++        }
++        if let Some(instant) = instant {
++            instant.sort(&mut candidates, order);
++            for card in candidates {
++                if !func(card)? {
++                    break;
++                }
+             }
+         }
+
+diff --git a/anki/rslib/src/decks/tree.rs b/anki/rslib/src/decks/tree.rs
+--- a/anki/rslib/src/decks/tree.rs
++++ b/anki/rslib/src/decks/tree.rs
+@@ -274,7 +274,16 @@
+             let parent_limits = self
+                 .get_config_bool(BoolKey::ApplyAllParentLimits)
+                 .then(Default::default);
+-            let counts = self.due_counts(days_elapsed, learn_cutoff)?;
++            let mut counts = self.due_counts(days_elapsed, learn_cutoff)?;
++            if days_elapsed == timing_today.days_elapsed {
++                if let Some(instant) = self.rwkv_due(timing_today, false)? {
++                    for (did, review) in instant.counts {
++                        if let Some(count) = counts.get_mut(&did) {
++                            count.review = review;
++                        }
++                    }
++                }
++            }
+             let dconf = self.storage.get_deck_config_map()?;
+             add_counts(&mut tree, &counts);
+             let limits = remaining_limits_map(
