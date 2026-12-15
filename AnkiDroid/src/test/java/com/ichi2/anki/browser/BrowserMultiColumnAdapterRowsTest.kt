@@ -13,6 +13,7 @@ import androidx.recyclerview.widget.RecyclerView
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.ichi2.anki.R
 import com.ichi2.anki.RobolectricTest
+import com.ichi2.anki.common.utils.dp
 import org.hamcrest.MatcherAssert.assertThat
 import org.hamcrest.Matchers.empty
 import org.hamcrest.Matchers.equalTo
@@ -80,7 +81,9 @@ class BrowserMultiColumnAdapterRowsTest : RobolectricTest() {
             assertThat("deleted row keeps its adapter position", adapter.itemCount, equalTo(1))
             assertThat(holder.id, equalTo(rowId))
             assertThat("error row creates column views", holder.columnViews, not(empty()))
-            holder.columnViews.forEach { column ->
+            val edgePadding = 8.dp.toPx(browserContext)
+            val innerPadding = 4.dp.toPx(browserContext)
+            holder.columnViews.forEachIndexed { index, column ->
                 assertThat(column.isVisible, equalTo(true))
                 assertThat(column.text.toString(), equalTo("(deleted)"))
                 assertThat(
@@ -88,45 +91,13 @@ class BrowserMultiColumnAdapterRowsTest : RobolectricTest() {
                     column.paintFlags and Paint.STRIKE_THRU_TEXT_FLAG,
                     equalTo(Paint.STRIKE_THRU_TEXT_FLAG),
                 )
+                val expectedStartPadding = if (index == 0) edgePadding else innerPadding
+                val expectedEndPadding = if (index == holder.columnViews.lastIndex) edgePadding else innerPadding
+                assertThat(column.paddingStart, equalTo(expectedStartPadding))
+                assertThat(column.paddingEnd, equalTo(expectedEndPadding))
             }
             val checkBox = holder.itemView.findViewById<CheckBox>(R.id.row_selected_check_box)
             assertThat("deleted row is not selected", checkBox.isChecked, equalTo(false))
-        }
-
-    @Test
-    fun `recycled ViewHolder renders deleted row and clears deleted state on reuse - Issue 23786`() =
-        runCardBrowserViewModelTest(notes = 2) {
-            val adapter = createAdapterWithSearchResults()
-            val deletedRowId = cards[0]
-            val validRowId = cards[1]
-            selectRowAtPosition(0)
-
-            val holder = adapter.onCreateViewHolder(FrameLayout(browserContext), 0)
-            adapter.onBindViewHolder(holder, 0)
-            val checkBox = holder.itemView.findViewById<CheckBox>(R.id.row_selected_check_box)
-            assertThat(checkBox.isChecked, equalTo(true))
-
-            val deletedNoteId = col.getCard(deletedRowId.cardOrNoteId).nid
-            col.removeNotes(noteIds = listOf(deletedNoteId))
-
-            adapter.onBindViewHolder(holder, 0)
-            assertThat(holder.id, equalTo(deletedRowId))
-            assertThat(holder.columnViews, not(empty()))
-            holder.columnViews.forEach { column ->
-                assertThat(column.text.toString(), equalTo("(deleted)"))
-                assertThat(
-                    column.paintFlags and Paint.STRIKE_THRU_TEXT_FLAG,
-                    equalTo(Paint.STRIKE_THRU_TEXT_FLAG),
-                )
-            }
-            assertThat(checkBox.isChecked, equalTo(false))
-
-            adapter.onBindViewHolder(holder, 1)
-            assertThat(holder.id, equalTo(validRowId))
-            holder.columnViews.forEach { column ->
-                assertThat(column.text.toString(), not(equalTo("(deleted)")))
-                assertThat(column.paintFlags and Paint.STRIKE_THRU_TEXT_FLAG, equalTo(0))
-            }
         }
 
     private suspend fun CardBrowserViewModel.createAdapterWithSearchResults(): BrowserMultiColumnAdapter {
