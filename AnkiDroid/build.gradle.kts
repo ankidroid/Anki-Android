@@ -749,38 +749,58 @@ if (!useLocalBackend) {
     val sources = rootProject.layout.projectDirectory.dir("tools/rwkv")
     val output = layout.buildDirectory.dir("rwkv")
     val abis = providers.gradleProperty("abiFilter").orNull
+    // Keep web resources available to host-side tests without invoking Cargo.
+    val published =
+        configurations.detachedConfiguration(libs.ankiBackend.backend.get()).apply {
+            isTransitive = false
+        }
+    val backendResources =
+        tasks.register<Zip>("rwkvBackendResources") {
+            from(zipTree(published.elements.map { it.single().asFile }))
+            exclude("jni/**")
+            destinationDirectory.set(output)
+            archiveFileName.set("backend-resources.aar")
+        }
+    val jniLibs = output.map { it.dir("jni/${abis ?: "all"}") }
     val buildRwkvBackend =
         tasks.register<Exec>("buildRwkvBackend") {
             val version = libs.versions.ankiBackend.get()
-            val ndk =
-                androidComponents.sdkComponents.sdkDirectory
-                    .get()
-                    .dir("ndk/${android.ndkVersion}")
+            val ndk = androidComponents.sdkComponents.ndkDirectory
             inputs.files(sources.asFileTree.matching { include("*.rs", "*.sql", "*.patch", "build.py", "inference.py") })
             inputs.property("backendVersion", version)
             inputs.property("abis", abis ?: "all")
-            inputs.property("ndkVersion", ndk.asFile.name)
-            outputs.file(output.map { it.file("rsdroid-android-release.aar") })
+            inputs.property("ndkVersion", android.ndkVersion.orEmpty())
+            outputs.dir(jniLibs)
             commandLine(
                 "python3",
                 "-B",
                 sources.file("build.py").asFile,
                 "--out",
                 output.get().asFile,
-                "--ndk",
-                ndk.asFile,
+                "--jni-dir",
+                jniLibs.get().asFile,
                 "--version",
                 version,
             )
+            argumentProviders.add(CommandLineArgumentProvider { listOf("--ndk", ndk.get().asFile.absolutePath) })
             if (abis != null) args("--abis", abis)
             if (gradle.startParameter.isOffline) args("--offline")
         }
+    // The legacy AGP source set API takes a concrete path. Attach the producer
+    // only to native library merges so a JVM test needs no Android Rust targets.
+    android.sourceSets
+        .getByName("main")
+        .jniLibs
+        .srcDir(jniLibs.get().asFile)
+    tasks.matching { it.name.startsWith("merge") && it.name.endsWith("JniLibFolders") }.configureEach {
+        dependsOn(buildRwkvBackend)
+    }
     androidComponents.onVariants { variant ->
         variant.runtimeConfiguration.exclude(group = "io.github.david-allison", module = "anki-backend-android")
     }
     dependencies {
         runtimeOnly(libs.ankiBackend.core)
-        runtimeOnly(files(buildRwkvBackend))
+        runtimeOnly(files(backendResources))
     }
 }
 

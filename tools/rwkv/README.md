@@ -37,7 +37,7 @@ The Android entry points are [Scheduler.kt](../../libanki/src/main/java/com/ichi
 
 ## Build the app
 
-The app's Gradle runtime dependency calls `:AnkiDroid:buildRwkvBackend`. A regular build on this branch needs Git, tar, JDK 21, Python 3.10+, protoc, Rust 1.99.0 and the Android targets below, SDK platform 37.1, build tools 37, and NDK 29.0.14206865. The following commands were tested on Apple Silicon with Python 3.12.
+Gradle's native library merge calls `:AnkiDroid:buildRwkvBackend`. A regular build on this branch needs Git, tar, JDK 21, Python 3.10+, rustup, SDK platform 37.1, build tools 37, and NDK 29.0.14206865. The staged Rust toolchain file requests Rust 1.99.0 with the selected targets. You can install them in advance for an offline build. The following commands were tested on Apple Silicon with Python 3.12.
 
 ```sh
 rustup target add --toolchain 1.99.0 aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android
@@ -46,7 +46,7 @@ rustup target add --toolchain 1.99.0 aarch64-linux-android armv7-linux-androidea
 
 For just ARM64, install the `aarch64-linux-android` target and pass `-PabiFilter=arm64-v8a`. Leave `local_backend` unset. The existing `local_backend=true` developer override uses its own backend and hides these controls.
 
-The first build fetches pinned bridge, core and translation revisions, and reads only the needed Rust files from [the Desktop fork](https://github.com/JSchoreels/anki/tree/bf527905c4cbbcbebebe832659f7501b20915845/rslib/src/rwkv) via a partial clone. It uses Cargo's lockfile and replaces the native libraries in the SHA-256-verified published AAR. The published Kotlin API, web assets and RPC method numbers stay paired. Build output goes in `AnkiDroid/build/rwkv`. No Desktop installation, sibling checkout, model files or manual AAR copying are required to build the APK.
+The first build fetches pinned bridge, core and translation revisions, and reads only the needed Rust files from [the Desktop fork](https://github.com/JSchoreels/anki/tree/bf527905c4cbbcbebebe832659f7501b20915845/rslib/src/rwkv) via a partial clone. It verifies a pinned protoc binary against SHA-256 and uses Cargo's lockfile. Gradle takes the classes and web resources from the published AAR and supplies native libraries from the Rust build only for APK packaging. Local JVM tests can use the web resources without invoking Cargo. The published Kotlin API, web assets and RPC method numbers stay paired. Build output goes in `AnkiDroid/build/rwkv`. No Desktop installation, sibling checkout, model files or manual AAR copying are required to build the APK.
 
 ### Compare with Desktop on macOS
 
@@ -64,7 +64,7 @@ cd "$DESKTOP"
 just test-py-target -q "$APP/tools/rwkv/tests/test_review.py"
 ```
 
-The JVM suite checks standard scheduling, Curve, Instant, both models, descending recall order, and two incomplete pairs. It exercises deck counts, both state lookup paths, all four grades, undo and regrading. The app tests cover model input bounds, invalid files, preset requirements and Deck Options.
+The JVM suite checks standard scheduling, Curve, Instant, both models, descending recall order, two incomplete pairs, and a standard child deck under an Instant parent. With the mixed presets the two standard reviews kept their button intervals and the child deck's future card stayed out of the queue. It exercises deck counts, both state lookup paths, all four grades, undo and regrading. The app tests cover model input bounds, invalid files, preset requirements and Deck Options.
 
 ## Emulator comparison
 
@@ -85,5 +85,5 @@ With 1,000 synthetic cards and one prior answer per card, both clients respected
 
 - Move the pinned patch and source extraction into a maintained backend release. The draft adds native build prerequisites to AnkiDroid and relies on matching the pinned Rust source layout. Verify CI, release builds and additional host platforms.
 - Profile larger histories on physical phones. Replay and Instant scoring run synchronously in memory. A cold collection must replay retained history, and a queue rebuild scores candidates again. Long pauses and memory pressure remain possible.
-- Exercise sync in both directions, mixed presets, transitions between learning and review, filtered decks and day rollover. The default steps and filtered previews use standard scheduling. Spacing here counts intervening answers across the collection. A deferred review is reconsidered on queue rebuild.
+- Exercise sync in both directions, additional mixed-preset orderings, transitions between learning and review, filtered decks and day rollover. The default steps and filtered previews use standard scheduling. Spacing here counts intervening answers across the collection. A deferred review is reconsidered on queue rebuild.
 - Compare additional Desktop options separately. This scope omits FSRS-7, Tiny and Big models, step-free queues, per-deck daily minima, Dynamic replay, custom review metadata, statistics, training and add-on callbacks. Profile-only model selections do not sync.

@@ -243,3 +243,14 @@ diff --git a/anki/rslib/src/decks/tree.rs b/anki/rslib/src/decks/tree.rs
              let dconf = self.storage.get_deck_config_map()?;
              add_counts(&mut tree, &counts);
              let limits = remaining_limits_map(
+diff --git a/rslib-bridge/build.rs b/rslib-bridge/build.rs
+--- a/rslib-bridge/build.rs
++++ b/rslib-bridge/build.rs
+@@ -26,6 +26,7 @@
+     let target_os = env::var("CARGO_CFG_TARGET_OS").unwrap();
+     let target_arch = env::var("CARGO_CFG_TARGET_ARCH").unwrap();
+     if target_arch == "x86_64" && target_os == "android" {
++        println!("cargo:rerun-if-env-changed=ANDROID_NDK_HOME");
+         let android_ndk_home = env::var("ANDROID_NDK_HOME").expect("ANDROID_NDK_HOME not set");
+         let platform = if OS == "linux" {
+             "linux-x86_64"

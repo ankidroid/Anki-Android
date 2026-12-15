@@ -202,3 +202,34 @@ def test_incomplete_pair_uses_stock_queue(tmp_path, missing):
     db = tmp_path / "missing.anki2"
     seed(db, "both", int(time.time() * 1000))
     assert not android(db, True, models)
+
+
+def test_mixed_presets_limit_instant_to_enabled_decks(tmp_path):
+    seed_path = tmp_path / "mixed.anki2"
+    seed(seed_path, "both", int(time.time() * 1000))
+    col = Collection(str(seed_path))
+    try:
+        # Keep three future reviews on Instant. Give a standard child preset
+        # two due reviews and one future review, which must stay out of the queue.
+        child = col.decks.id(col.decks.get(1)["name"] + "::Standard")
+        preset = col.decks.add_config_returning_id("Standard")
+        col.decks.set_config_id_for_deck_dict(col.decks.get(child), preset)
+        ids = sorted(col.find_cards(""))
+        for index, cid in enumerate(ids[:3]):
+            card = col.get_card(cid)
+            card.did = child
+            if index < 2:
+                card.due = col.sched.today
+            col.update_card(card)
+        col.decks.select(1)
+    finally:
+        col.close()
+
+    stock_db = tmp_path / "stock.anki2"
+    shutil.copyfile(seed_path, stock_db)
+    stock = android(stock_db, False)
+    native = android(seed_path, True)
+    assert [int(row[3]) for row in stock] == [2, 1]
+    assert [int(row[3]) for row in native] == [5, 4, 3, 2]
+    assert [int(row[4]) for row in native] == ids[:2] + ids[3:5]
+    assert [row[10] for row in native[:2]] == [row[10] for row in stock]

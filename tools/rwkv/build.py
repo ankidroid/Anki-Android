@@ -4,6 +4,7 @@
 import argparse
 import hashlib
 import os
+import platform
 import shutil
 import subprocess
 import sys
@@ -25,14 +26,19 @@ TARGETS = {
 }
 MAVEN = "https://repo.maven.apache.org/maven2"
 CORE = "10bd52f02b19be2431e19e25c6a6549c42582e05a03aef5894db702757565291"
-ANDROID = "82e8d2f46d51ea4ff649c7873d133e2f44fc635156cb34f5ebf72b28c020d1e0"
 TESTING = "0cf1633f5481fb9f2be5aaa267169665567244cfee0b7103c54694085b075f1b"
 
 
 def fetch(
-    out: Path, group: str, artifact: str, version: str, expected: str, suffix="jar"
+    out: Path,
+    group: str,
+    artifact: str,
+    version: str,
+    expected: str,
+    suffix="jar",
+    classifier="",
 ) -> Path:
-    name = f"{artifact}-{version}.{suffix}"
+    name = f"{artifact}-{version}{classifier}.{suffix}"
     path = out / name
     if not path.exists():
         if os.environ.get("CARGO_NET_OFFLINE") == "true":
@@ -132,17 +138,34 @@ def prepare(
     (src / "anki/out").mkdir(exist_ok=True)
 
 
+def protoc_binary(out: Path) -> Path:
+    # Build agents need no system protoc. Use the same version as protobuf-javalite.
+    digests = {
+        "linux-x86_64": "f6ee22d65361338459208da8bff801c9ca689741cba9187b34990dd45198f864",
+        "osx-aarch_64": "765ccb18be73e565bfc3e2ad94e85039ca28f928b3e62b487e51b7b8fdf1dcfb",
+        "osx-x86_64": "56ba0f583d8761975d177670a3375564fd2bf5a7d96182a9d0c3b818a893c0ff",
+        "windows-x86_64": "5a1b5350308309c9729ce4484a798981f281c10909144c4bdefd6a37688e4b1f",
+    }
+    host = {"darwin": "osx", "linux": "linux", "win32": "windows"}[sys.platform]
+    arch = (
+        "aarch_64" if platform.machine().lower() in ("arm64", "aarch64") else "x86_64"
+    )
+    key = f"{host}-{arch}"
+    protoc = fetch(
+        out, "com.google.protobuf", "protoc", "4.36.2", digests[key], "exe", f"-{key}"
+    )
+    protoc.chmod(0o755)
+    return protoc
+
+
 def compile_jni(src: Path, ndk: Path | None, abi: str | None = None) -> Path:
-    protoc = shutil.which("protoc")
-    if not protoc:
-        raise ValueError("Install protoc first")
     env = dict(
         os.environ,
-        PROTOC=protoc,
+        PROTOC=str(protoc_binary(src.parent)),
         STRINGS_JSON=str(src / "anki/out/strings.json"),
         CARGO_INCREMENTAL="0",
     )
-    cargo = ["cargo", "+1.99.0", "build", "--locked", "-j", "4", "-p", "rsdroid"]
+    cargo = ["cargo", "build", "--locked", "-j", "4", "-p", "rsdroid"]
     if ndk:
         host = {
             "darwin": "darwin-x86_64",
@@ -179,29 +202,18 @@ def compile_jni(src: Path, ndk: Path | None, abi: str | None = None) -> Path:
     return src / "target/debug/librsdroid.dylib"
 
 
-def package(out: Path, libraries: dict[str, Path], ndk: Path | None) -> None:
+def package_probe(out: Path, library: Path) -> None:
     def published(artifact, digest, suffix="jar"):
         return fetch(out, "io.github.david-allison", artifact, VERSION, digest, suffix)
 
-    if ndk:
-        stock = published("anki-backend-android", ANDROID, "aar")
-        result = out / "rsdroid-android-release.aar"
-        native = "jni/"
-    else:
-        published("anki-backend-core", CORE)
-        stock = published("anki-android-backend-testing", TESTING)
-        result = out / "rsdroid-testing.jar"
-        native = ("librsdroid.", "rsdroid.dll")
-    # Keep upstream classes, web assets, and generated RPC indices together.
-    # Omit unsupported ABIs so they cannot silently load the stock scheduler.
+    published("anki-backend-core", CORE)
+    stock = published("anki-android-backend-testing", TESTING)
+    result = out / "rsdroid-testing.jar"
     with zipfile.ZipFile(stock) as original, zipfile.ZipFile(result, "w") as modified:
-        if not libraries.keys() <= set(original.namelist()):
-            raise ValueError(f"Unexpected JNI layout in {stock}")
         for item in original.infolist():
-            if not item.filename.startswith(native):
+            if not item.filename.startswith(("librsdroid.", "rsdroid.dll")):
                 modified.writestr(item, original.read(item))
-        for member, library in libraries.items():
-            modified.write(library, member, compress_type=zipfile.ZIP_DEFLATED)
+        modified.write(library, "librsdroid.dylib", compress_type=zipfile.ZIP_DEFLATED)
     print(result)
 
 
@@ -254,6 +266,7 @@ def main():
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--ndk", type=Path, help="Omit to build the macOS test library")
     parser.add_argument("--abis", nargs="+", choices=TARGETS, default=list(TARGETS))
+    parser.add_argument("--jni-dir", type=Path)
     parser.add_argument("--version", choices=[VERSION], default=VERSION)
     parser.add_argument("--offline", action="store_true")
     args = parser.parse_args()
@@ -263,15 +276,25 @@ def main():
     out = args.out.resolve()
     src = out / "src"
     prepare(src, args.bridge, args.desktop, args.offline)
+    # Let rustup resolve the compiler and requested standard libraries in this
+    # staged workspace. The user's default toolchain and source trees stay intact.
+    targets = [TARGETS[abi] for abi in args.abis] if args.ndk else []
+    (src / "rust-toolchain.toml").write_text(
+        '[toolchain]\nchannel = "1.99.0"\nprofile = "minimal"\n'
+        + "targets = ["
+        + ", ".join(f'"{t}"' for t in targets)
+        + "]\n"
+    )
     if args.ndk:
-        libraries = {
-            f"jni/{abi}/librsdroid.so": compile_jni(src, args.ndk, abi)
-            for abi in args.abis
-        }
+        if not args.jni_dir:
+            parser.error("--jni-dir is required with --ndk")
+        for abi in args.abis:
+            lib = compile_jni(src, args.ndk, abi)
+            dest = args.jni_dir / abi
+            dest.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(lib, dest / "librsdroid.so")
     else:
-        libraries = {"librsdroid.dylib": compile_jni(src, None)}
-    package(out, libraries, args.ndk)
-    if not args.ndk:
+        package_probe(out, compile_jni(src, None))
         compile_probe(out)
 
 
