@@ -1,19 +1,25 @@
-# RWKV reviews in AnkiDroid
+# RWKV in AnkiDroid
 
-This is a local ARM64 research build for Desktop-configured presets. It keeps AnkiDroid's Kotlin, web assets, generated protobuf interfaces and database schema intact. The app accepts a locally built backend through `local_backend=true`. The only app checkout changes live here.
+This draft lets an Android user choose the Small RWKV models per preset. Use a disposable collection while this is under review.
 
-## Which parts run
+## Try it on Android
 
-Enable FSRS on Desktop and choose the preset there. The adapter reads the existing `jschoreels.rwkv` object in `DeckConfig.Config.other`. There are no new settings on the phone.
+1. Long-press a deck and open **Deck options**. Enable **FSRS**. The target is the usual desired retention, including the deck override when present.
+2. Tap **RWKV** on the toolbar. This jumps to the RWKV section under **Add-ons**.
+3. Choose **Import Small models** and select one or both authorized `weights.f32.bin` files with the Android document picker. Curve uses SM195TH and Instant uses SM205SIO. You can import the files separately even if they have the same name.
+4. Choose a mode and tap **Save**. Back and Discard cancel preset edits. Files you imported stay on the device.
+5. Study normally. Choose **Off** and save to return to standard scheduling. This keeps intervals and review history already written.
 
-| Desktop preset | Which review cards appear | What sets the due date |
+| Mode | Which review cards appear | What sets the due date |
 | --- | --- | --- |
-| Both flags off | Stock AnkiDroid | Stock scheduler |
-| Curve | Stock due queue | Small Curve, SM195TH |
-| Instant | Small Instant, SM205SIO | Stock FSRS-6 |
-| Instant with Curve fallback | Small Instant, SM205SIO | Small Curve, SM195TH |
+| Off (default) | Standard queue | Standard scheduler |
+| Curve | Standard queue | Small Curve |
+| Instant with FSRS intervals | Small Instant | Built-in FSRS-6 |
+| Instant with Curve intervals | Small Instant | Small Curve |
 
-The Android build uses compact low-rank state. Select the same Small models and FSRS-6 on Desktop for comparison. An Instant preset configured with FSRS-7 will use Android's built-in FSRS on this build. Desktop profile-only model choices do not travel with a deck.
+The picker streams at most the expected size plus one byte per file. The app identifies the model by SHA-256 and installs a verified file by renaming it in private, no-backup storage. Neither the APK nor this repository includes trained weights. See the [model notice](https://github.com/JSchoreels/anki/blob/bf527905c4cbbcbebebe832659f7501b20915845/qt/aqt/rwkv_inference/WEIGHTS-NOTICE.md) before obtaining or using them.
+
+The [Deck Options extension](../../AnkiDroid/src/main/res/raw/rwkv_options.js) reads and writes the current preset's `jschoreels.rwkv` object through Anki's `auxData()` store. It preserves unrelated options and uses the page's normal save, discard and undo handling. Only preset settings travel with the collection. Models, file paths and Desktop profile settings stay local. When a preset arrives without all required models, the whole preset uses standard scheduling until the files are installed. The deck picker warns at startup and the options page shows which model is missing. Import it and save.
 
 ## Why these hooks are needed
 
@@ -27,70 +33,57 @@ AnkiDroid pins [Anki 26.09.4](https://github.com/ankitects/anki/tree/c06370ff4d8
 | Carry S90, the interval at 90% recall, through grading | Stock relearning consumes the learning half of the Again state. Copying Desktop's displayed states alone lost S90 on that path. Supplying memory before the state split populates both halves. |
 | Update inference only after successful grading | The normal Anki answer transaction writes the card and revlog. The next query consumes committed rows. Queue invalidation, undo and reopening discard the in-memory cache. No second write or new sync table is needed. |
 
-The Android entry points are [Scheduler.kt](../../libanki/src/main/java/com/ichi2/anki/libanki/sched/Scheduler.kt) and [ReviewerViewModel.kt](../../AnkiDroid/src/main/java/com/ichi2/anki/ui/windows/reviewer/ReviewerViewModel.kt). [backend.patch](backend.patch) contains the Rust integration points and the lockfile changes for the inference engine. [inference.py](inference.py) imports the pinned kernels from the local Desktop Git object store. It omits Desktop's simulation, forecast and Python API code. When upgrading, check the named source boundaries and regenerate the patch against the backend version in the Android version catalog.
+The Android entry points are [Scheduler.kt](../../libanki/src/main/java/com/ichi2/anki/libanki/sched/Scheduler.kt) and [ReviewerViewModel.kt](../../AnkiDroid/src/main/java/com/ichi2/anki/ui/windows/reviewer/ReviewerViewModel.kt). [backend.patch](backend.patch) contains the Rust integration points and the lockfile changes for the inference engine. [inference.py](inference.py) imports the pinned kernels from the pinned Desktop tree. It omits Desktop's simulation, forecast and Python API code. When upgrading, check the named source boundaries and regenerate the patch against the backend version in the Android version catalog.
 
-## Measured behavior
+## Build the app
 
-On Android 15 (ARM64 emulator), AnkiDroid `5f32ccef51` showed six synthetic review cards with stored due dates seven days ahead and a 99% target. The published backend returned zero. The test used the app's reviewer and replayed the four recorded answers and timings through the Desktop `77acb51ce` reviewer callbacks on a copy of the seed collection. The inference source at `bf527905c` is identical to that revision. The later Desktop revision also carries the presentation clock through the reviewer. On the earlier Desktop checkout at `bf527905c`, three of the five replay comparisons failed (Curve, paired and ranked). Use the newer reviewer as the reference when reproducing this test.
-
-| Card | Grade | Buttons in both clients, Again through Easy | Result in both | Stability in days, Android / Desktop |
-| --- | --- | --- | --- | --- |
-| France | Good | 10m, 1d, 2d, 3d | 2 days | 25.9000 / 25.8999 |
-| Belgium | Hard | 10m, 1d, 2d, 4d | 1 day | 13.3462 / 13.3431 |
-| Japan | Easy | 10m, 1d, 2d, 4d | 4 days | 170.5829 / 170.5872 |
-| Canada | Again | 10m, 1d, 2d, 4d | Relearning | 0.0050 / 0.0049 |
-
-All four card IDs, 16 button labels, stored day intervals, queues and repetition counts matched. The actual Again timestamps were 22 seconds apart. Each scheduler uses its own clock for intraday scheduling. Android samples the question at state generation and Desktop's replay reconstructs it from the revlog. Exact floating-point and wall-clock equivalence is unverified.
-
-The host suite additionally compares stock, Curve, Instant, both models, and descending recall order through the generated JVM API. Each run tests deck counts, both state lookup paths, four grades and undo with regrading. Only synthetic collections are used.
-
-## Boundaries for this first port
-
-- Use a disposable profile. Neither sync round trips nor editing a preset in Android Deck Options has been validated. Changing settings on Android could discard fork-specific configuration. The build does not provide Desktop's custom review metadata, add-on hooks, dynamic retention, FSRS-7, statistics or model training.
-- Configured learning steps and filtered previews stay on the stock path. Desktop's optional step-free queues, per-deck daily minima, special ordering across mixed presets, dynamic preset routing, and the relaxation of intervening-review guards are outside this comparison. The first pass counts intervening answers across the collection on the same day. A deferred review is reconsidered on queue rebuild.
-- Model state is in memory. The initial replay and Instant rescoring run synchronously. A large collection could stall the deck picker or exhaust memory. Benchmark on a disposable large collection before everyday use. If latency warrants it, reuse scores between the deck tree and the first queue, then add a revlog-validated checkpoint.
-- The [Desktop weights notice](https://github.com/JSchoreels/anki/blob/bf527905c4cbbcbebebe832659f7501b20915845/qt/aqt/rwkv_inference/WEIGHTS-NOTICE.md) restricts the intended use to personal research pending redistribution permission. The native binaries embed the two models. Keep JARs, AARs and APKs private. No weights are checked in here.
-
-## Rebuild on an Apple Silicon Mac
-
-Use JDK 21, Python 3.12, Git, `protoc`, Rust 1.99.0, Android platform 37.1, build tools 37, and NDK 29.0.14206865. These commands start in an AnkiDroid checkout with backend version `0.1.77-anki26.09.4`. Set `DESKTOP` to a clone of the Desktop fork with its two translation submodules initialized. The pinned Desktop revision, Anki tag and translation commits must exist locally. Use a separate output directory outside any Git checkout.
+The app's Gradle runtime dependency calls `:AnkiDroid:buildRwkvBackend`. A regular build on this branch needs Git, tar, JDK 21, Python 3.10+, protoc, Rust 1.99.0 and the Android targets below, SDK platform 37.1, build tools 37, and NDK 29.0.14206865. The following commands were tested on Apple Silicon with Python 3.12.
 
 ```sh
-export DESKTOP="$HOME/workspace/anki"
-export APP="$PWD"
+rustup target add --toolchain 1.99.0 aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android
+./gradlew :AnkiDroid:assembleFullDebug
+```
+
+For just ARM64, install the `aarch64-linux-android` target and pass `-PabiFilter=arm64-v8a`. Leave `local_backend` unset. The existing `local_backend=true` developer override uses its own backend and hides these controls.
+
+The first build fetches pinned bridge, core and translation revisions, and reads only the needed Rust files from [the Desktop fork](https://github.com/JSchoreels/anki/tree/bf527905c4cbbcbebebe832659f7501b20915845/rslib/src/rwkv) via a partial clone. It uses Cargo's lockfile and replaces the native libraries in the SHA-256-verified published AAR. The published Kotlin API, web assets and RPC method numbers stay paired. Build output goes in `AnkiDroid/build/rwkv`. No Desktop installation, sibling checkout, model files or manual AAR copying are required to build the APK.
+
+### Compare with Desktop on macOS
+
+[`tests/Review.java`](tests/Review.java) is the test driver for the generated JVM API. Its `main()` runs only in the comparison process. The Android app loads its scheduler through the existing JNI bridge.
+
+Set `APP` to this Android checkout and `DESKTOP` to a built checkout of the Desktop fork with the question-clock change in `77acb51ce`. The comparison uses a private, disposable directory and locally supplied models.
+
+```sh
 export RWKV_BUILD="$(mktemp -d)"
-git clone https://github.com/ankidroid/Anki-Android-Backend.git "$RWKV_BUILD/bridge"
-rustup target add aarch64-linux-android --toolchain 1.99.0
-python3 tools/rwkv/build.py --desktop "$DESKTOP" --bridge "$RWKV_BUILD/bridge" --out "$RWKV_BUILD"
-python3 tools/rwkv/build.py --desktop "$DESKTOP" --bridge "$RWKV_BUILD/bridge" --out "$RWKV_BUILD" --ndk "$ANDROID_HOME/ndk/29.0.14206865"
+mkdir "$RWKV_BUILD/models"
+cp "$DESKTOP/qt/aqt/rwkv_inference/sm195th/weights.f32.bin" "$RWKV_BUILD/models/sm195th.bin"
+cp "$DESKTOP/qt/aqt/rwkv_inference/sm205sio/weights.f32.bin" "$RWKV_BUILD/models/sm205sio.bin"
+python3 "$APP/tools/rwkv/build.py" --out "$RWKV_BUILD"
+cd "$DESKTOP"
+just test-py-target -q "$APP/tools/rwkv/tests/test_review.py"
 ```
 
-If the translation submodules are shallow and a pinned tree is missing, fetch the two translation commits for Anki 26.09.4 and rerun the build.
+The JVM suite checks standard scheduling, Curve, Instant, both models, descending recall order, and two incomplete pairs. It exercises deck counts, both state lookup paths, all four grades, undo and regrading. The app tests cover model input bounds, invalid files, preset requirements and Deck Options.
 
-```sh
-git -C "$DESKTOP/ftl/core-repo" fetch origin 49925703d0e1c2328cae2b7f7ade286ed147976d
-git -C "$DESKTOP/ftl/qt-repo" fetch origin 8a58eb9663b6f78528198a1be9a72a4896ec2c83
-```
+## Emulator comparison
 
-The first invocation builds the Mac testing JAR and Java probe. The second packages an ARM64 AAR. Both verify Maven artifacts by SHA-256. To repeat the five comparisons, run this from the Desktop checkout with the question-clock change in `77acb51ce` and the variables above exported.
+On an Android 15 ARM64 emulator, six synthetic review cards with due dates seven days ahead and a 99% retention target gave zero reviews with RWKV off. Importing both files in Android and saving Instant with Curve intervals gave six. The selection survived restart and discarding an edit. The Desktop fork at `20ae69693` replayed the same grades and recorded times through its reviewer callbacks on a copy of the seed collection.
 
-```sh
-just test-py-target -q "$APP/tools/rwkv/test_review.py"
-```
+| Card | Grade | Again, Hard, Good, Easy in both clients | Result in both | Stability in days, Android / Desktop |
+| --- | --- | --- | --- | --- |
+| France | Good | 10m, 1d, 2d, 4d | 2 days | 25.8786 / 25.8786 |
+| Belgium | Hard | 10m, 1d, 2d, 3d | 1 day | 12.4455 / 12.4414 |
+| Japan | Easy | 10m, 1d, 2d, 3d | 3 days | 198.7328 / 198.7703 |
+| Canada | Again | 10m, 1d, 2d, 3d | Relearning | 0.0067 / 0.0066 |
 
-For a dedicated Android checkout, put these three generated files at the paths used by AnkiDroid's local backend switch. Use an unused sibling directory. Stop if that directory already exists so any existing build stays intact.
+Card IDs, labels, day intervals, queues and repetition counts matched. The two ten-minute relearning timestamps were 31 seconds apart. Each scheduler uses its own clock for intraday scheduling. Android samples the question at state generation and the Desktop replay reconstructs it from the revlog.
 
-```sh
-mkdir "$APP/../Anki-Android-Backend"
-export LOCAL_BACKEND="$APP/../Anki-Android-Backend"
-mkdir -p "$LOCAL_BACKEND/rsdroid/build/libs" "$LOCAL_BACKEND/rsdroid-testing/build/libs" "$LOCAL_BACKEND/rsdroid-android/build/outputs/aar"
-cp "$RWKV_BUILD/anki-backend-core-0.1.77-anki26.09.4.jar" "$LOCAL_BACKEND/rsdroid/build/libs/rsdroid.jar"
-cp "$RWKV_BUILD/rsdroid-testing.jar" "$LOCAL_BACKEND/rsdroid-testing/build/libs/"
-cp "$RWKV_BUILD/rsdroid-android-release.aar" "$LOCAL_BACKEND/rsdroid-android/build/outputs/aar/"
-```
+With 1,000 synthetic cards and one prior answer per card, both clients respected the exhausted daily limit. Raising that limit to 5,000 exposed 1,000 reviews in both. Android showed 999 after Good. Removing Curve on the test device caused the paired preset to fall back to zero standard reviews, and reimporting Curve and saving restored 999.
 
-Set `local_backend=true` in the Android checkout's untracked `local.properties`. From that checkout run the debug build. Remove the setting to return to the published backend.
+## Before release
 
-```sh
-./gradlew :AnkiDroid:assembleFullDebug -PabiFilter=arm64-v8a --max-workers=3 -x installGitHook
-```
+- Move the pinned patch and source extraction into a maintained backend release. The draft adds native build prerequisites to AnkiDroid and relies on matching the pinned Rust source layout. Verify CI, release builds and additional host platforms.
+- Profile larger histories on physical phones. Replay and Instant scoring run synchronously in memory. A cold collection must replay retained history, and a queue rebuild scores candidates again. Long pauses and memory pressure remain possible.
+- Exercise sync in both directions, mixed presets, transitions between learning and review, filtered decks and day rollover. The default steps and filtered previews use standard scheduling. Spacing here counts intervening answers across the collection. A deferred review is reconsidered on queue rebuild.
+- Compare additional Desktop options separately. This scope omits FSRS-7, Tiny and Big models, step-free queues, per-deck daily minima, Dynamic replay, custom review metadata, statistics, training and add-on callbacks. Profile-only model selections do not sync.

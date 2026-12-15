@@ -7,6 +7,23 @@ use crate::scheduler::queue::DueCard;
 use crate::scheduler::timing::SchedTimingToday;
 use std::collections::HashMap;
 use std::fmt;
+use std::path::PathBuf;
+
+// Only the app supplies this directory. Presets never contain paths or model data.
+fn model_path(name: &str, digest: &str) -> Option<PathBuf> {
+    use sha2::{Digest, Sha256};
+
+    let path =
+        PathBuf::from(std::env::var_os("ANKIDROID_RWKV_MODELS")?).join(format!("{name}.bin"));
+    if std::fs::metadata(&path).ok()?.len() != 1_354_625 {
+        return None;
+    }
+    let bytes = std::fs::read(&path).ok()?;
+    (hex::encode(Sha256::digest(bytes)) == digest).then_some(path)
+}
+
+const CURVE_SHA256: &str = "7e832af0b20c6bc18cccd99076f401af4d46c09b0300eb34fb2878a1d1fe56bf";
+const INSTANT_SHA256: &str = "0980d80fc5df4b29c60fe03c15bca6b99f0f234b89b2c399cff679313e1dfd0a";
 
 #[derive(Clone, Copy, Debug)]
 struct Options {
@@ -100,15 +117,37 @@ impl Session {
         if !instant && (require_instant || !curve) {
             return Ok(None);
         }
+        // A synced preset may arrive before its models. Fall back per preset,
+        // never run half of a requested pair or fail opening the collection.
+        let curve_path = curve.then(|| model_path("sm195th", CURVE_SHA256)).flatten();
+        let instant_path = instant
+            .then(|| model_path("sm205sio", INSTANT_SHA256))
+            .flatten();
+        curve = false;
+        instant = false;
+        for route in routes.values_mut() {
+            let options = &mut route.options;
+            if (options.curve && curve_path.is_none())
+                || (options.instant && instant_path.is_none())
+            {
+                options.curve = false;
+                options.instant = false;
+            }
+            curve |= options.curve;
+            instant |= options.instant;
+        }
+        if !instant && (require_instant || !curve) {
+            return Ok(None);
+        }
         let precision = StatePrecision::parse("compact_lowrank")?;
         // The two Small models share the layout and the leak-free input transform.
         // Unlike the Tiny models, the Small pair has no score ensemble.
-        let load = |model: &str| {
-            RwkvInference::load_with_precision(model.into(), 0.9, 36500, precision)?
+        let load = |model: PathBuf| {
+            RwkvInference::load_with_precision(model, 0.9, 36500, precision)?
                 .with_leak_free_inputs()
         };
-        let curve = curve.then(|| load("sm195th")).transpose()?;
-        let instant = instant.then(|| load("sm205sio")).transpose()?;
+        let curve = curve_path.filter(|_| curve).map(load).transpose()?;
+        let instant = instant_path.filter(|_| instant).map(load).transpose()?;
         Ok(Some(Self {
             curve,
             instant,
@@ -297,7 +336,7 @@ impl Collection {
         } else {
             card.original_deck_id
         };
-        if !s.routes.contains_key(&did.0) {
+        if !s.routes.get(&did.0).is_some_and(|r| r.options.curve) {
             return Ok(());
         }
         let kind = if card.original_deck_id.0 == 0 {

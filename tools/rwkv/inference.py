@@ -36,11 +36,6 @@ def import_engine(desktop: Path, destination: Path) -> None:
     ):
         save(name, source(name))
 
-    # Keep weights local to this research build. Never check them into the app.
-    for model in ("sm195th", "sm205sio"):
-        weights = read(f"qt/aqt/rwkv_inference/{model}/weights.f32.bin")
-        (destination / f"{model}.bin").write_bytes(weights)
-
     save(
         "mod",
         """// SPDX-License-Identifier: AGPL-3.0-or-later
@@ -104,19 +99,5 @@ include!("engine.rs");
         first = code.index(start)
         code = code[:first] + code[code.index(end, first) :]
 
-    # Android assets have no filesystem path. Read the selected pair straight
-    # from read-only library data without writing the weights to the collection.
-    loader = "let data = fs::read(path)?;"
-    if code.count(loader) != 1:
-        raise ValueError("unexpected RWKV weight loader")
-    save(
-        "engine",
-        code.replace(
-            loader,
-            """let data: &[u8] = match path.to_str() {
-            Some("sm195th") => include_bytes!("sm195th.bin"),
-            Some("sm205sio") => include_bytes!("sm205sio.bin"),
-            _ => return Err(io::Error::other("unknown RWKV weights")),
-        };""",
-        ),
-    )
+    # Keep the original file loader. Android supplies only verified, private files.
+    save("engine", code)

@@ -67,7 +67,7 @@ def seed(path, mode, now):
         col.close()
 
 
-def android(db, patched):
+def android(db, patched, models=OUT / "models"):
     loader = (
         OUT / "rsdroid-testing.jar"
         if patched
@@ -94,6 +94,7 @@ def android(db, patched):
             "Review",
             db,
         ],
+        env={**os.environ, "ANKIDROID_RWKV_MODELS": str(models)},
         check=False,
         capture_output=True,
         text=True,
@@ -185,3 +186,19 @@ def test_review(mode, monkeypatch, tmp_path):
         for a, b in zip(stock, native, strict=True):
             assert a[3:6] + a[7:] == b[3:6] + b[7:]
     compare_desktop(tmp_path, mode, native, monkeypatch)
+
+
+@pytest.mark.parametrize("missing", ["sm195th", "sm205sio"])
+def test_incomplete_pair_uses_stock_queue(tmp_path, missing):
+    models = tmp_path / "models"
+    models.mkdir()
+    for model in ("sm195th", "sm205sio"):
+        name = f"{model}.bin"
+        if model != missing:
+            shutil.copyfile(OUT / "models" / name, models / name)
+        elif missing == "sm195th":
+            # A same-size impostor should be handled like a missing model.
+            (models / name).write_bytes(bytes(1_354_625))
+    db = tmp_path / "missing.anki2"
+    seed(db, "both", int(time.time() * 1000))
+    assert not android(db, True, models)

@@ -1,22 +1,28 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Build a private ARM64 AnkiDroid backend or its macOS JNI test equivalent."""
+"""Build the Android scheduler for the requested ABIs or its macOS JNI test equivalent."""
 
 import argparse
 import hashlib
 import os
 import shutil
 import subprocess
+import sys
 import zipfile
 from pathlib import Path
 from urllib.request import urlopen
 
-from inference import import_engine
+from inference import DESKTOP, import_engine
 
 HERE = Path(__file__).resolve().parent
 BRIDGE = "32ff85901886565ec5921674a1465e5ebc765252"
 ANKI = "c06370ff4d87cb48d825f90cc83e02b9a4e84ecd"
 VERSION = "0.1.77-anki26.09.4"
-TARGET = "aarch64-linux-android"
+TARGETS = {
+    "arm64-v8a": "aarch64-linux-android",
+    "armeabi-v7a": "armv7-linux-androideabi",
+    "x86": "i686-linux-android",
+    "x86_64": "x86_64-linux-android",
+}
 MAVEN = "https://repo.maven.apache.org/maven2"
 CORE = "10bd52f02b19be2431e19e25c6a6549c42582e05a03aef5894db702757565291"
 ANDROID = "82e8d2f46d51ea4ff649c7873d133e2f44fc635156cb34f5ebf72b28c020d1e0"
@@ -29,6 +35,8 @@ def fetch(
     name = f"{artifact}-{version}.{suffix}"
     path = out / name
     if not path.exists():
+        if os.environ.get("CARGO_NET_OFFLINE") == "true":
+            raise ValueError(f"{name} unavailable offline")
         url = f"{MAVEN}/{group.replace('.', '/')}/{artifact}/{version}/{name}"
         with urlopen(url, timeout=90) as response:
             data = response.read()
@@ -52,32 +60,79 @@ def archive(repository: Path, revision: str, destination: Path) -> None:
             raise RuntimeError(f"Missing {revision} in {repository}")
 
 
-def prepare(src: Path, bridge: Path, desktop: Path) -> None:
+def pinned(cache: Path, name: str, revision: str, offline: bool) -> Path:
+    """Fetch immutable Git trees, materializing only the blobs used by the build."""
+    repo = cache / name
+    if not (repo / ".git").exists():
+        repo.mkdir(parents=True, exist_ok=True)
+        subprocess.run(["git", "init", "-q", repo], check=True)
+        subprocess.run(
+            [
+                "git",
+                "-C",
+                repo,
+                "remote",
+                "add",
+                "origin",
+                f"https://github.com/{name}.git",
+            ],
+            check=True,
+        )
+    git = ["git", "-C", repo]
+    if subprocess.run(
+        [*git, "cat-file", "-e", revision], check=False, stderr=subprocess.DEVNULL
+    ).returncode:
+        if offline:
+            raise ValueError(f"{name}@{revision} unavailable offline")
+        fetch = [*git, "fetch", "--no-tags", "--depth=1"]
+        if name == "JSchoreels/anki":
+            # Never request the Desktop model binaries.
+            fetch.append("--filter=blob:none")
+        subprocess.run([*fetch, "origin", revision], check=True)
+    return repo
+
+
+def prepare(
+    src: Path, bridge: Path | None, desktop: Path | None, offline: bool
+) -> None:
     # Never patch either checkout or incorporate local modifications.
     marker = src / ".rwkv-staging"
     if src.exists() and not marker.exists():
         raise ValueError(f"Use a new build directory. Refusing to edit {src}")
     src.mkdir(parents=True, exist_ok=True)
     marker.touch()
+    cache = src.parent / "sources"
+    bridge = bridge or pinned(cache, "ankidroid/Anki-Android-Backend", BRIDGE, offline)
+    anki = desktop or pinned(cache, "ankitects/anki", ANKI, offline)
     archive(bridge, BRIDGE, src)
-    archive(desktop, ANKI, src / "anki")
-    for folder in ("ftl/core-repo", "ftl/qt-repo"):
+    archive(anki, ANKI, src / "anki")
+    for folder, repo in (
+        ("ftl/core-repo", "ankitects/anki-core-i18n"),
+        ("ftl/qt-repo", "ankitects/anki-desktop-ftl"),
+    ):
         revision = subprocess.check_output(
-            ["git", "-C", desktop, "rev-parse", f"{ANKI}:{folder}"], text=True
+            ["git", "-C", anki, "rev-parse", f"{ANKI}:{folder}"], text=True
         ).strip()
-        archive(desktop / folder, revision, src / "anki" / folder)
+        translations = (
+            desktop / folder if desktop else pinned(cache, repo, revision, offline)
+        )
+        archive(translations, revision, src / "anki" / folder)
 
     subprocess.run(
-        ["git", "apply", "--no-index", HERE / "backend.patch"], cwd=src, check=True
+        ["git", "apply", "--no-index", HERE / "backend.patch"],
+        cwd=src,
+        check=True,
+        env={**os.environ, "GIT_CEILING_DIRECTORIES": str(src.parent)},
     )
     rust = src / "anki/rslib/src"
-    import_engine(desktop, rust / "rwkv")
+    engine = desktop or pinned(cache, "JSchoreels/anki", DESKTOP, offline)
+    import_engine(engine, rust / "rwkv")
     for name in ("rwkv_history.sql", "rwkv_android.rs"):
         shutil.copyfile(HERE / name, rust / name)
     (src / "anki/out").mkdir(exist_ok=True)
 
 
-def compile_jni(src: Path, ndk: Path | None) -> Path:
+def compile_jni(src: Path, ndk: Path | None, abi: str | None = None) -> Path:
     protoc = shutil.which("protoc")
     if not protoc:
         raise ValueError("Install protoc first")
@@ -89,23 +144,34 @@ def compile_jni(src: Path, ndk: Path | None) -> Path:
     )
     cargo = ["cargo", "+1.99.0", "build", "--locked", "-j", "4", "-p", "rsdroid"]
     if ndk:
-        tools = ndk.resolve() / "toolchains/llvm/prebuilt/darwin-x86_64/bin"
-        cc = str(tools / "aarch64-linux-android24-clang")
+        host = {
+            "darwin": "darwin-x86_64",
+            "linux": "linux-x86_64",
+            "win32": "windows-x86_64",
+        }[sys.platform]
+        tools = ndk.resolve() / "toolchains/llvm/prebuilt" / host / "bin"
+        target = TARGETS[abi]
+        clang_target = target.replace("armv7-", "armv7a-")
+        suffix = ".cmd" if sys.platform == "win32" else ""
+        compiler = tools / f"{clang_target}24-clang"
+        cc = str(compiler) + suffix
+        key = target.replace("-", "_").upper()
         env.update(
-            CC_aarch64_linux_android=cc,
-            CXX_aarch64_linux_android=cc + "++",
-            AR_aarch64_linux_android=str(tools / "llvm-ar"),
-            CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=cc,
-            CARGO_TARGET_AARCH64_LINUX_ANDROID_RUSTFLAGS="-C link-arg=-Wl,-z,max-page-size=16384",
+            ANDROID_NDK_HOME=str(ndk.resolve()),
             CARGO_PROFILE_RELEASE_LTO="false",
             CARGO_PROFILE_RELEASE_CODEGEN_UNITS="16",
             CARGO_PROFILE_RELEASE_OPT_LEVEL="2",
         )
-        cargo.extend(["--release", "--target", TARGET])
+        env[f"CC_{target}"] = cc
+        env[f"CXX_{target}"] = str(compiler) + "++" + suffix
+        env[f"AR_{target}"] = str(tools / "llvm-ar")
+        env[f"CARGO_TARGET_{key}_LINKER"] = cc
+        env[f"CARGO_TARGET_{key}_RUSTFLAGS"] = "-C link-arg=-Wl,-z,max-page-size=16384"
+        cargo.extend(["--release", "--target", target])
     subprocess.run(cargo, cwd=src, env=env, check=True)
     if ndk:
-        lib = src / "target" / TARGET / "release/librsdroid.so"
-        stripped = src.parent / "librsdroid.so"
+        lib = src / "target" / target / "release/librsdroid.so"
+        stripped = src.parent / f"{abi}-librsdroid.so"
         subprocess.run(
             [tools / "llvm-strip", "--strip-unneeded", "-o", stripped, lib], check=True
         )
@@ -113,30 +179,29 @@ def compile_jni(src: Path, ndk: Path | None) -> Path:
     return src / "target/debug/librsdroid.dylib"
 
 
-def package(out: Path, library: Path, ndk: Path | None) -> None:
+def package(out: Path, libraries: dict[str, Path], ndk: Path | None) -> None:
     def published(artifact, digest, suffix="jar"):
         return fetch(out, "io.github.david-allison", artifact, VERSION, digest, suffix)
 
-    published("anki-backend-core", CORE)
     if ndk:
         stock = published("anki-backend-android", ANDROID, "aar")
         result = out / "rsdroid-android-release.aar"
-        member = "jni/arm64-v8a/librsdroid.so"
         native = "jni/"
     else:
+        published("anki-backend-core", CORE)
         stock = published("anki-android-backend-testing", TESTING)
         result = out / "rsdroid-testing.jar"
-        member = "librsdroid.dylib"
         native = ("librsdroid.", "rsdroid.dll")
     # Keep upstream classes, web assets, and generated RPC indices together.
     # Omit unsupported ABIs so they cannot silently load the stock scheduler.
     with zipfile.ZipFile(stock) as original, zipfile.ZipFile(result, "w") as modified:
-        if member not in original.namelist():
-            raise ValueError(f"Missing {member} in {stock}")
+        if not libraries.keys() <= set(original.namelist()):
+            raise ValueError(f"Unexpected JNI layout in {stock}")
         for item in original.infolist():
             if not item.filename.startswith(native):
                 modified.writestr(item, original.read(item))
-        modified.write(library, member, compress_type=zipfile.ZIP_DEFLATED)
+        for member, library in libraries.items():
+            modified.write(library, member, compress_type=zipfile.ZIP_DEFLATED)
     print(result)
 
 
@@ -177,22 +242,35 @@ def compile_probe(out: Path) -> None:
     ):
         fetch(test, *dependency)
     subprocess.run(
-        ["javac", "-cp", f"{out}/*:{test}/*", "-d", test, HERE / "Review.java"],
+        ["javac", "-cp", f"{out}/*:{test}/*", "-d", test, HERE / "tests/Review.java"],
         check=True,
     )
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--desktop", type=Path, required=True)
-    parser.add_argument("--bridge", type=Path, required=True)
+    parser.add_argument("--desktop", type=Path)
+    parser.add_argument("--bridge", type=Path)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--ndk", type=Path, help="Omit to build the macOS test library")
+    parser.add_argument("--abis", nargs="+", choices=TARGETS, default=list(TARGETS))
+    parser.add_argument("--version", choices=[VERSION], default=VERSION)
+    parser.add_argument("--offline", action="store_true")
     args = parser.parse_args()
+    if args.offline:
+        os.environ["CARGO_NET_OFFLINE"] = "true"
+        os.environ["GIT_NO_LAZY_FETCH"] = "1"
     out = args.out.resolve()
     src = out / "src"
-    prepare(src, args.bridge.resolve(), args.desktop.resolve())
-    package(out, compile_jni(src, args.ndk), args.ndk)
+    prepare(src, args.bridge, args.desktop, args.offline)
+    if args.ndk:
+        libraries = {
+            f"jni/{abi}/librsdroid.so": compile_jni(src, args.ndk, abi)
+            for abi in args.abis
+        }
+    else:
+        libraries = {"librsdroid.dylib": compile_jni(src, None)}
+    package(out, libraries, args.ndk)
     if not args.ndk:
         compile_probe(out)
 

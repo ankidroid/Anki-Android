@@ -5,11 +5,13 @@ package com.ichi2.anki.pages
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.view.MenuItem
 import android.view.View
 import android.webkit.JavascriptInterface
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts.OpenMultipleDocuments
 import androidx.core.view.isVisible
 import androidx.fragment.app.FragmentActivity
 import anki.collection.ComputeParamsProgress
@@ -17,14 +19,17 @@ import anki.collection.OpChanges
 import anki.deck_config.UpdateDeckConfigsMode
 import anki.deck_config.UpdateDeckConfigsRequest
 import com.google.android.material.appbar.MaterialToolbar
+import com.ichi2.anki.BuildConfig
 import com.ichi2.anki.CollectionManager.TR
 import com.ichi2.anki.CollectionManager.withCol
 import com.ichi2.anki.CommonString
 import com.ichi2.anki.ProgressContext
 import com.ichi2.anki.R
+import com.ichi2.anki.RwkvModels
 import com.ichi2.anki.SingleFragmentActivity
 import com.ichi2.anki.common.annotations.NeedsTest
 import com.ichi2.anki.common.crashreporting.CrashReportService
+import com.ichi2.anki.common.utils.android.showThemedToast
 import com.ichi2.anki.launchCatchingTask
 import com.ichi2.anki.libanki.DeckId
 import com.ichi2.anki.libanki.updateDeckConfigsRaw
@@ -35,6 +40,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
 import timber.log.Timber
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -47,6 +53,62 @@ class DeckOptions : PageFragment() {
         val deckId = requireArguments().getLong(ARG_DECK_ID)
         "deck-options/$deckId"
     }
+    private val rwkvActionId = View.generateViewId()
+    private val rwkvPicker =
+        registerForActivityResult(OpenMultipleDocuments()) { files ->
+            if (files.isEmpty()) return@registerForActivityResult
+            val context = requireContext().applicationContext
+            launchCatchingTask {
+                val imported =
+                    withContext(Dispatchers.IO) {
+                        files.size <= 2 && files.map { RwkvModels.importModel(context, it) }.all { it != null }
+                    }
+                if (view == null) return@launchCatchingTask
+                if (!imported) showThemedToast(context, getString(R.string.rwkv_import_error), false)
+                val mask = rwkvModelMask()
+                webViewLayout.evaluateJavascript("globalThis.updateRwkvModels?.($mask)") {}
+            }
+        }
+
+    private suspend fun rwkvModelMask(): Int {
+        val context = requireContext().applicationContext
+        val models = withContext(Dispatchers.IO) { RwkvModels.installed(context) }
+        return (if (RwkvModels.Model.CURVE in models) 1 else 0) or (if (RwkvModels.Model.INSTANT in models) 2 else 0)
+    }
+
+    private fun addRwkvOptions() {
+        val labels =
+            JSONObject().apply {
+                put("description", getString(R.string.rwkv_description))
+                put("off", getString(R.string.rwkv_off))
+                put("curve", getString(R.string.rwkv_curve))
+                put("instant", getString(R.string.rwkv_instant))
+                put("both", getString(R.string.rwkv_both))
+                put("import", getString(R.string.rwkv_import))
+                put("hint", getString(R.string.rwkv_import_hint))
+                put("ready", getString(R.string.rwkv_ready))
+                put("missing", getString(R.string.rwkv_missing))
+                put("fallback", getString(R.string.rwkv_fallback))
+                put("seconds", getString(R.string.rwkv_spacing_seconds))
+                put("reviews", getString(R.string.rwkv_spacing_reviews))
+                put("order", getString(R.string.rwkv_grade_order))
+                put("creation", getString(R.string.rwkv_from_creation))
+            }
+        launchCatchingTask {
+            val resources = requireContext().resources
+            val mask = rwkvModelMask()
+            val script =
+                withContext(Dispatchers.IO) {
+                    resources.openRawResource(R.raw.rwkv_options).bufferedReader().use { it.readText() }
+                }
+            if (view == null) return@launchCatchingTask
+            webViewLayout.evaluateJavascript("$script\naddRwkvOptions($labels, $mask)") {
+                val toolbar = view?.findViewById<MaterialToolbar>(R.id.toolbar)
+                toolbar?.menu?.findItem(rwkvActionId)?.isVisible = true
+            }
+        }
+    }
+
     private var webViewIsReady = false
     private val saveAndOptimizeReload = SaveAndOptimizeReload()
     private val saveAndCloseMutex = Mutex()
@@ -161,6 +223,16 @@ class DeckOptions : PageFragment() {
     ) {
         pageLoadingIndicator.isVisible = true
         super.onViewCreated(view, savedInstanceState)
+        if (BuildConfig.RWKV_BACKEND) {
+            view.findViewById<MaterialToolbar>(R.id.toolbar).menu.add(0, rwkvActionId, 0, R.string.rwkv_title).apply {
+                isVisible = false
+                setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
+                setOnMenuItemClickListener {
+                    webViewLayout.evaluateJavascript("document.getElementById('rwkv')?.scrollIntoView()") {}
+                    true
+                }
+            }
+        }
         launchCatchingTask {
             val deckName = withCol { decks.name(deckId, default = true) }
             view.findViewById<MaterialToolbar>(R.id.toolbar).title = deckName
@@ -204,6 +276,14 @@ class DeckOptions : PageFragment() {
             ): Boolean {
                 // #16715: ensure that the fragment can't be used for general web browsing
                 val url = request?.url ?: return true
+                if (url.toString() == "ankidroid://rwkv/import") {
+                    if (BuildConfig.RWKV_BACKEND && request.isForMainFrame && request.hasGesture() &&
+                        view?.url?.substringBefore('#') == "${PostRequestBridge.BASE_URL}$pagePath"
+                    ) {
+                        rwkvPicker.launch(arrayOf("*/*"))
+                    }
+                    return true
+                }
                 if (
                     request.isForMainFrame &&
                     url.toString().substringBefore('#') == view?.url?.substringBefore('#') &&
@@ -300,6 +380,7 @@ class DeckOptions : PageFragment() {
         pageLoadingIndicator.isVisible = false
         saveAndOptimizeReload.onPageReady()
         setParameterUnlockClickTimeout()
+        if (BuildConfig.RWKV_BACKEND) addRwkvOptions()
     }
 
     /** Request a reload after Save & Optimize's response has reached the page. Called on main. */

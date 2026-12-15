@@ -98,7 +98,13 @@ val buildTimeMillis =
             },
         )
 
+val useLocalBackend =
+    providers.fileContents(rootProject.layout.projectDirectory.file("local.properties")).asText.orNull?.let {
+        Properties().apply { it.reader().use { reader -> load(reader) } }.getProperty("local_backend") == "true"
+    } ?: false
+
 android {
+    ndkVersion = "29.0.14206865"
     namespace = "com.ichi2.anki"
 
     buildFeatures {
@@ -117,6 +123,7 @@ android {
     defaultConfig {
         applicationId = "com.ichi2.anki"
         buildConfigField("String", "ACRA_URL", "\"https://ankidroid.org/acra/report\"")
+        buildConfigField("boolean", "RWKV_BACKEND", (!useLocalBackend).toString())
         buildConfigField("String", "BACKEND_VERSION", "\"${libs.versions.ankiBackend.get()}\"")
         buildConfigField("Boolean", "ENABLE_LEAK_CANARY", "false")
         buildConfigField("String", "GIT_COMMIT_HASH", "\"${gitCommitHash.get()}\"")
@@ -736,6 +743,47 @@ configurations.matching { it.name.endsWith("CompileClasspath") || it.name.endsWi
     }
 }
 
+// Preserve the published RPC interface and web assets. Only the application's
+// runtime needs the rebuilt JNI library. Host tests use the published JVM backend.
+if (!useLocalBackend) {
+    val sources = rootProject.layout.projectDirectory.dir("tools/rwkv")
+    val output = layout.buildDirectory.dir("rwkv")
+    val abis = providers.gradleProperty("abiFilter").orNull
+    val buildRwkvBackend =
+        tasks.register<Exec>("buildRwkvBackend") {
+            val version = libs.versions.ankiBackend.get()
+            val ndk =
+                androidComponents.sdkComponents.sdkDirectory
+                    .get()
+                    .dir("ndk/${android.ndkVersion}")
+            inputs.files(sources.asFileTree.matching { include("*.rs", "*.sql", "*.patch", "build.py", "inference.py") })
+            inputs.property("backendVersion", version)
+            inputs.property("abis", abis ?: "all")
+            inputs.property("ndkVersion", ndk.asFile.name)
+            outputs.file(output.map { it.file("rsdroid-android-release.aar") })
+            commandLine(
+                "python3",
+                "-B",
+                sources.file("build.py").asFile,
+                "--out",
+                output.get().asFile,
+                "--ndk",
+                ndk.asFile,
+                "--version",
+                version,
+            )
+            if (abis != null) args("--abis", abis)
+            if (gradle.startParameter.isOffline) args("--offline")
+        }
+    androidComponents.onVariants { variant ->
+        variant.runtimeConfiguration.exclude(group = "io.github.david-allison", module = "anki-backend-android")
+    }
+    dependencies {
+        runtimeOnly(libs.ankiBackend.core)
+        runtimeOnly(files(buildRwkvBackend))
+    }
+}
+
 dependencies {
     api(project(":api"))
     implementation(libs.androidx.work.runtime)
@@ -794,11 +842,7 @@ dependencies {
     implementation(libs.protobuf.kotlin.lite) // This is required when loading from a file
 
     // TODO: migrate to `addAnkiBackendDependencies(...)` when this is a gradle.kts file
-    val localProperties = Properties()
-    if (project.rootProject.file("local.properties").exists()) {
-        localProperties.load(project.rootProject.file("local.properties").inputStream())
-    }
-    if (localProperties["local_backend"] == "true") {
+    if (useLocalBackend) {
         // Local artifacts have no Maven metadata, so both the core JAR and Android AAR are needed.
         implementation(
             files(
