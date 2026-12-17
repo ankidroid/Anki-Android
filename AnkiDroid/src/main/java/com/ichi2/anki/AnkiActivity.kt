@@ -23,13 +23,11 @@ import android.view.Menu
 import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
-import android.view.Window
 import android.widget.ProgressBar
 import androidx.activity.result.ActivityResult
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import androidx.annotation.AttrRes
 import androidx.annotation.LayoutRes
 import androidx.annotation.StringRes
 import androidx.annotation.UiThread
@@ -73,7 +71,6 @@ import com.ichi2.anki.common.crashreporting.CrashReportService
 import com.ichi2.anki.common.preferences.sharedPrefs
 import com.ichi2.anki.common.ui.TransitionDirection
 import com.ichi2.anki.common.ui.TransitionDirection.DEFAULT
-import com.ichi2.anki.common.utils.android.getColorFromAttr
 import com.ichi2.anki.common.utils.android.showThemedToast
 import com.ichi2.anki.compat.CompatHelper
 import com.ichi2.anki.compat.CompatHelper.Companion.registerReceiverCompat
@@ -623,14 +620,6 @@ open class AnkiActivity(
                 super.onCreate(state)
             },
         )
-
-    /** @see Window.setNavigationBarColor */
-    @Suppress("DEPRECATION", "API35 properly handle edge-to-edge")
-    fun setNavigationBarColor(
-        @AttrRes attr: Int,
-    ) {
-        window.navigationBarColor = getColorFromAttr(this, attr)
-    }
 
     fun closeCollectionAndFinish() {
         Timber.i("closeCollectionAndFinish()")

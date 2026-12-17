@@ -21,6 +21,7 @@ import androidx.fragment.app.commit
 import com.google.android.material.tabs.TabLayout
 import com.ichi2.anki.android.input.ShortcutGroup
 import com.ichi2.anki.android.input.ShortcutGroupProvider
+import com.ichi2.anki.common.utils.android.getColorFromAttr
 import com.ichi2.anki.databinding.ActivityNoteEditorBinding
 import com.ichi2.anki.libanki.CardOrdinal
 import com.ichi2.anki.libanki.Collection
@@ -105,8 +106,6 @@ class NoteEditorActivity :
     private fun setupEdgeToEdge() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             window.isNavigationBarContrastEnforced = false
-        } else {
-            setNavigationBarColor(CommonR.attr.toolbarBackgroundColor)
         }
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
             val bars = insets.getInsets(systemBars() or displayCutout() or ime())
@@ -130,13 +129,15 @@ class NoteEditorActivity :
             return
         }
 
+        // The toolbar colour fills the navigation bar below API 29; from API 29 the bar is transparent
+        val navigationBarColor = getColorFromAttr(this, CommonR.attr.toolbarBackgroundColor)
         enableEdgeToEdge(
             statusBarStyle =
                 SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) {
                     Themes.currentTheme != DayTheme.EINK
                 },
             navigationBarStyle =
-                SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { Themes.isNightTheme },
+                SystemBarStyle.auto(navigationBarColor, navigationBarColor) { Themes.isNightTheme },
         )
 
         binding = ActivityNoteEditorBinding.inflate(layoutInflater)

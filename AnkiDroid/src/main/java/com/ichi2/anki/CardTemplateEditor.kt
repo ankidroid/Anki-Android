@@ -116,6 +116,7 @@ import com.ichi2.anki.utils.ext.dismissAllDialogFragments
 import com.ichi2.anki.utils.ext.doOnTabSelected
 import com.ichi2.anki.utils.ext.showDialogFragment
 import com.ichi2.anki.utils.postDelayed
+import com.ichi2.themes.Themes
 import com.ichi2.utils.TruncatedString
 import com.ichi2.utils.copyToClipboard
 import com.ichi2.utils.listItems
@@ -238,8 +239,6 @@ open class CardTemplateEditor : AnkiActivity(R.layout.activity_card_template_edi
 
         fragmented = binding.fragmentContainer?.isVisible == true
 
-        setNavigationBarColor(com.google.android.material.R.attr.colorSurfaceDim)
-
         // Disable the home icon
         enableToolbar()
         startLoadingCollection()
@@ -282,7 +281,13 @@ open class CardTemplateEditor : AnkiActivity(R.layout.activity_card_template_edi
     }
 
     private fun setupEdgeToEdge() {
-        enableEdgeToEdge(statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT))
+        // The surface colour fills the navigation bar below API 29; from API 29 the bar is transparent
+        val navigationBarColor = getColorFromAttr(this, com.google.android.material.R.attr.colorSurfaceDim)
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+            navigationBarStyle =
+                SystemBarStyle.auto(navigationBarColor, navigationBarColor) { Themes.isNightTheme },
+        )
         ViewCompat.setOnApplyWindowInsetsListener(binding.templateEditorTop.root) { _, insets ->
             val constraints = insets.getInsets(systemBars() or displayCutout())
             findViewById<LinearLayout>(
