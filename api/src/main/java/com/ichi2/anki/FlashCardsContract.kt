@@ -90,6 +90,9 @@ import com.ichi2.anki.api.Ease
  * model/<model_id>            | Direct access to note type `model_id` as JSONObject.
  *                             | Supports query(). For code examples see class description of [Model].
  * --------------------------------------------------------------------------------------------------------------------
+ * undo                        | Undoes the latest operation in the collection's undo stack.
+ *                             | Supports update() only. Returns 1 if undone, or 0 if the stack is empty.
+ * --------------------------------------------------------------------------------------------------------------------
  * ```
  *
  * If AnkiDroid's storage is not yet configured (the user has not completed first-run setup),
@@ -118,6 +121,15 @@ public object FlashCardsContract {
      */
     @JvmField // required for Java API
     public val AUTHORITY_URI: Uri = getAuthorityUri()
+
+    /**
+     * Run AnkiDroid's native Undo with `update(UNDO_URI, ContentValues(), null, null)` on a worker
+     * thread. Returns 1 if an action was undone or 0 if the undo stack was empty.
+     * Requires [READ_WRITE_PERMISSION]. This undoes the top action regardless of type or caller.
+     * For parallel builds, append `undo` to the URI for that build's authority.
+     */
+    @JvmField
+    public val UNDO_URI: Uri = Uri.withAppendedPath(AUTHORITY_URI, "undo")
 
     /**
      * The Notes can be accessed by

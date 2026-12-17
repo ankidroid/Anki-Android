@@ -34,6 +34,7 @@ import kotlin.test.assertNotNull
 class CardContentProviderTest : RobolectricTest() {
     private lateinit var provider: CardContentProvider
     private val authority = "${BuildConfig.APPLICATION_ID}.flashcards"
+    private val undoUri = "content://$authority/undo".toUri()
 
     @Before
     fun setUpProvider() {
@@ -69,6 +70,26 @@ class CardContentProviderTest : RobolectricTest() {
     fun `inserted deck can be queried through the returned URI`() {
         val values = ContentValues().apply { put(FlashCardsContract.Deck.DECK_NAME, "Parallel deck") }
         assertInsertReturnsProviderUri("decks", values)
+    }
+
+    @Test
+    fun `updating undo reverts a rating submitted through the provider`() {
+        val note = addBasicNote()
+        val before = note.firstCard()
+        val values =
+            ContentValues().apply {
+                put(FlashCardsContract.ReviewInfo.NOTE_ID, note.id)
+                put(FlashCardsContract.ReviewInfo.CARD_ORD, before.ord)
+                put(FlashCardsContract.ReviewInfo.EASE, 3)
+            }
+        assertEquals(1, provider.update("content://$authority/schedule".toUri(), values, null, null))
+        assertEquals(before.reps + 1, col.getCard(before.id).reps)
+
+        assertEquals(1, provider.update(undoUri, ContentValues(), null, null))
+        val restored = col.getCard(before.id)
+        assertEquals(before.reps, restored.reps)
+        assertEquals(before.due, restored.due)
+        assertEquals(before.queue, restored.queue)
     }
 
     private fun assertInsertReturnsProviderUri(
