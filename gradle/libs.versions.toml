@@ -49,7 +49,7 @@ androidxDragAndDrop = "1.0.0"
 # https://developer.android.com/jetpack/androidx/releases/exifinterface
 androidxExifinterface = "1.4.2"
 # https://developer.android.com/jetpack/androidx/releases/fragment
-androidxFragmentKtx = "1.9.1"
+androidxFragmentKtx = "1.9.2"
 # https://developer.android.com/jetpack/androidx/releases/lifecycle
 androidxLifecycleProcess = "2.11.1"
 # https://developer.android.com/jetpack/androidx/releases/media3
