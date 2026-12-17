@@ -33,6 +33,8 @@ import org.acra.config.HttpSenderConfigurationBuilder
 import org.acra.config.LimiterConfigurationBuilder
 import org.acra.config.LimiterData
 import org.acra.config.ToastConfigurationBuilder
+import org.acra.file.ReportLocator
+import org.acra.scheduler.SchedulerStarter
 import org.acra.sender.HttpSender
 import timber.log.Timber
 
@@ -59,8 +61,13 @@ private object AcraCrashReporter : CrashReporter {
     private lateinit var toastText: String
 
     @JvmStatic
-    lateinit var acraCoreConfigBuilder: CoreConfigurationBuilder
-        private set
+    private var _acraCoreConfigBuilder: CoreConfigurationBuilder? = null
+
+    @JvmStatic
+    val acraCoreConfigBuilder: CoreConfigurationBuilder
+        get() =
+            _acraCoreConfigBuilder
+                ?: throw UninitializedPropertyAccessException("acraCoreConfigBuilder has not been initialized")
     private lateinit var application: Application
     private const val WEBVIEW_VER_NAME = "WEBVIEW_VER_NAME"
     private const val MIN_INTERVAL_MS = 60000
@@ -138,7 +145,7 @@ private object AcraCrashReporter : CrashReporter {
                         .build(),
                 )
         ACRA.init(application, builder)
-        acraCoreConfigBuilder = builder
+        _acraCoreConfigBuilder = builder
         fetchWebViewInformation().let {
             ACRA.errorReporter.putCustomData(WEBVIEW_VER_NAME, it[WEBVIEW_VER_NAME] ?: "")
             ACRA.errorReporter.putCustomData("WEBVIEW_VER_CODE", it["WEBVIEW_VER_CODE"] ?: "")
@@ -150,7 +157,13 @@ private object AcraCrashReporter : CrashReporter {
      * Use this method to initialize the ACRA CoreConfigurationBuilder in Application.onCreate().
      */
     @JvmStatic
-    fun initialize(application: Application) {
+    fun initialize(application: Application) = initialize(application, BuildConfig.DEBUG)
+
+    @VisibleForTesting(otherwise = VisibleForTesting.PRIVATE)
+    fun initialize(
+        application: Application,
+        isDebug: Boolean,
+    ) {
         this.application = application
         // FIXME ACRA needs to reinitialize after language is changed, but with the new language
         //   this is difficult because the Application (AnkiDroidApp) does not change it's baseContext
@@ -162,7 +175,7 @@ private object AcraCrashReporter : CrashReporter {
         toastText = ToastType.AUTO_TOAST.getToastMessage(application)
 
         // Setup logging and crash reporting
-        if (BuildConfig.DEBUG) {
+        if (isDebug) {
             setDebugACRAConfig(application.sharedPrefs())
         } else {
             setProductionACRAConfig(application.sharedPrefs())
@@ -174,6 +187,17 @@ private object AcraCrashReporter : CrashReporter {
                 Timber.w(e, "Failed to set WebView data directory")
             }
         }
+        retryPendingApprovedReports()
+    }
+
+    private fun retryPendingApprovedReports() {
+        if (ACRA.isACRASenderServiceProcess()) return
+        if (isEnabled(application, defaultValue = false)) return
+        if (ReportLocator(application).approvedReports.isEmpty()) return
+        if (_acraCoreConfigBuilder == null) {
+            createAcraCoreConfigBuilder()
+        }
+        SchedulerStarter(application, acraCoreConfigBuilder.build()).scheduleReports(null, false)
     }
 
     /**
@@ -228,6 +252,11 @@ private object AcraCrashReporter : CrashReporter {
         setReportingMode(prefs.getString(FEEDBACK_REPORT_KEY, FEEDBACK_REPORT_ASK)!!)
     }
 
+    @VisibleForTesting(otherwise = VisibleForTesting.NONE)
+    fun resetConfigBuilderForTesting() {
+        _acraCoreConfigBuilder = null
+    }
+
     private fun fetchWebViewInformation(): HashMap<String, String> {
         val webViewInfo = hashMapOf<String, String>()
         webViewInfo[WEBVIEW_VER_NAME] = ""
@@ -266,6 +295,24 @@ private object AcraCrashReporter : CrashReporter {
         onlyIfSilent: Boolean,
         context: Context,
     ) {
+        sendExceptionReportInternal(
+            e = e,
+            origin = origin,
+            additionalInfo = additionalInfo,
+            onlyIfSilent = onlyIfSilent,
+            context = context,
+            bypassNeverPreference = false,
+        )
+    }
+
+    private fun sendExceptionReportInternal(
+        e: Throwable,
+        origin: String?,
+        additionalInfo: String? = null,
+        onlyIfSilent: Boolean = false,
+        context: Context = application.applicationContext,
+        bypassNeverPreference: Boolean = false,
+    ) {
         // the same filter ACRA uses below: it exists to keep sync server messages and
         // other PII out of reporting, and analytics is reporting too
         if (!ThrowableFilterService.shouldDiscardThrowable(e)) {
@@ -284,7 +331,7 @@ private object AcraCrashReporter : CrashReporter {
                 return
             }
         }
-        if (FEEDBACK_REPORT_NEVER != reportMode) {
+        if (bypassNeverPreference || FEEDBACK_REPORT_NEVER != reportMode) {
             if (ThrowableFilterService.shouldDiscardThrowable(e)) return
 
             ACRA.errorReporter.putCustomData("origin", origin ?: "")
@@ -341,14 +388,28 @@ private object AcraCrashReporter : CrashReporter {
         val preferences = ankiActivity.sharedPrefs()
         val reportMode = preferences.getString(FEEDBACK_REPORT_KEY, "")
         return if (FEEDBACK_REPORT_NEVER == reportMode) {
-            preferences.edit { putBoolean(ACRA.PREF_DISABLE_ACRA, false) }
-            toastText = ToastType.MANUAL_TOAST.getToastMessage(application)
-            createAcraCoreConfigBuilder()
-            val sendStatus = sendReportFor(ankiActivity)
-            dialogEnabled = false
-            createAcraCoreConfigBuilder()
-            preferences.edit { putBoolean(ACRA.PREF_DISABLE_ACRA, true) }
-            sendStatus
+            val hasAcraDisabledPref = preferences.contains(ACRA.PREF_DISABLE_ACRA)
+            val wasAcraDisabled = preferences.getBoolean(ACRA.PREF_DISABLE_ACRA, true)
+            val wasDialogEnabled = dialogEnabled
+            val previousToastText = toastText
+            try {
+                preferences.edit { putBoolean(ACRA.PREF_DISABLE_ACRA, false) }
+                dialogEnabled = true
+                toastText = ToastType.MANUAL_TOAST.getToastMessage(application)
+                createAcraCoreConfigBuilder()
+                sendReportFor(ankiActivity)
+            } finally {
+                preferences.edit {
+                    if (hasAcraDisabledPref) {
+                        putBoolean(ACRA.PREF_DISABLE_ACRA, wasAcraDisabled)
+                    } else {
+                        remove(ACRA.PREF_DISABLE_ACRA)
+                    }
+                }
+                dialogEnabled = wasDialogEnabled
+                toastText = previousToastText
+                createAcraCoreConfigBuilder()
+            }
         } else {
             sendReportFor(ankiActivity)
         }
@@ -359,9 +420,10 @@ private object AcraCrashReporter : CrashReporter {
         val lastReportTimestamp = getTimestampOfLastReport(activity)
         return if (currentTimestamp - lastReportTimestamp > MIN_INTERVAL_MS) {
             deleteLimiterData(activity)
-            sendExceptionReport(
+            sendExceptionReportInternal(
                 UserSubmittedException(EXCEPTION_MESSAGE),
                 "AnkiDroidApp.HelpDialog",
+                bypassNeverPreference = true,
             )
             true
         } else {
@@ -404,3 +466,15 @@ fun setDebugACRAConfig(sharedPrefs: SharedPreferences) = AcraCrashReporter.setDe
 
 @VisibleForTesting(otherwise = VisibleForTesting.NONE)
 fun setProductionACRAConfig(sharedPrefs: SharedPreferences) = AcraCrashReporter.setProductionACRAConfig(sharedPrefs)
+
+@VisibleForTesting(otherwise = VisibleForTesting.NONE)
+fun initializeAcraCrashReporterForTesting(
+    application: Application,
+    isDebug: Boolean = BuildConfig.DEBUG,
+) = AcraCrashReporter.initialize(application, isDebug)
+
+@VisibleForTesting(otherwise = VisibleForTesting.NONE)
+fun resetAcraCoreConfigBuilderForTesting() {
+    // Use reflection-free helper on AcraCrashReporter
+    AcraCrashReporter.resetConfigBuilderForTesting()
+}
