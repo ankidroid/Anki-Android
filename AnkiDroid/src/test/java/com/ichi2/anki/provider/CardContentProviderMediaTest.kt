@@ -34,6 +34,7 @@ import kotlin.test.assertNull
 class CardContentProviderMediaTest : RobolectricTest() {
     private lateinit var provider: CardContentProvider
     private val authority = "${BuildConfig.APPLICATION_ID}.flashcards"
+    private val mediaPermission = "${BuildConfig.APPLICATION_ID}.permission.READ_COLLECTION_MEDIA"
     private val sourceUri = "content://media-source/cover.png".toUri()
 
     override fun getCollectionStorageMode() = CollectionStorageMode.ON_DISK
@@ -56,7 +57,13 @@ class CardContentProviderMediaTest : RobolectricTest() {
     }
 
     @Test
+    fun `card permission alone does not grant media access`() {
+        assertFailsWith<SecurityException> { provider.openFile(mediaUri("cover.jpg"), "r") }
+    }
+
+    @Test
     fun `media access rejects encoded paths and missing files`() {
+        grantPermissions(mediaPermission)
         for (name in listOf("../collection.anki2", "subfolder/clip.mp3", "subfolder\\clip.mp3", "missing.jpg")) {
             assertFailsWith<FileNotFoundException> { provider.openFile(mediaUri(name), "r") }
         }

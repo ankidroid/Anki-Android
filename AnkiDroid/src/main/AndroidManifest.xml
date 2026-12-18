@@ -47,6 +47,11 @@
                 android:description="@string/read_write_permission_description"
                 android:protectionLevel="dangerous"
                 />
+    <permission android:name="${applicationId}.permission.READ_COLLECTION_MEDIA"
+                android:label="@string/read_collection_media_permission_label"
+                android:description="@string/read_collection_media_permission_description"
+                android:protectionLevel="dangerous"
+                />
 
     <supports-screens
         android:anyDensity="true"

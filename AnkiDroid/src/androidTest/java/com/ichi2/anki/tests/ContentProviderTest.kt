@@ -110,7 +110,12 @@ class ContentProviderTest : InstrumentedTest() {
     }
 
     @get:Rule
-    var runtimePermissionRule = grantPermissions(storagePermission, FlashCardsContract.getPermission())
+    var runtimePermissionRule =
+        grantPermissions(
+            storagePermission,
+            FlashCardsContract.getPermission(),
+            "${FlashCardsContract.AUTHORITY_URI.authority!!.removeSuffix(".flashcards")}.permission.READ_COLLECTION_MEDIA",
+        )
 
     // Whether tear down should be executed. I.e. if set up was not cancelled.
     private var tearDown = false

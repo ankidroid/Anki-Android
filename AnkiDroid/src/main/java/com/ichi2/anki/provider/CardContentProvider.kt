@@ -189,6 +189,7 @@ class CardContentProvider : ContentProvider() {
 
         private val AUTHORITY = FlashCardsContract.getAuthority(BuildConfig.APPLICATION_ID)
         private val PERMISSION = FlashCardsContract.getPermission(BuildConfig.APPLICATION_ID)
+        private val MEDIA_PERMISSION = "${BuildConfig.APPLICATION_ID}.permission.READ_COLLECTION_MEDIA"
 
         init {
             fun addUri(
@@ -260,7 +261,9 @@ class CardContentProvider : ContentProvider() {
         if (uriMatcher.match(uri) != MEDIA_FILE_BY_NAME || mode != "r") {
             throw FileNotFoundException("Only read-only media file URIs can be opened")
         }
-        if (!hasReadWritePermission()) throwSecurityException("openFile", uri)
+        if (!hasReadWritePermission() || !hasProviderPermission(MEDIA_PERMISSION)) {
+            throwSecurityException("openFile", uri)
+        }
         val name = uri.lastPathSegment.orEmpty()
         if (name.isBlank() || name == "." || name == ".." || name.any { it == '/' || it == '\\' || it.isISOControl() }) {
             throw FileNotFoundException("Invalid media filename")
@@ -1521,11 +1524,13 @@ class CardContentProvider : ContentProvider() {
         return String.format(format, javaClass.simpleName, methodName, path, callingPackage)
     }
 
-    private fun hasReadWritePermission(): Boolean =
+    private fun hasReadWritePermission(): Boolean = hasProviderPermission(PERMISSION)
+
+    private fun hasProviderPermission(permission: String): Boolean =
         if (BuildConfig.DEBUG) { // Allow self-calling of the provider only in debug builds (e.g. for unit tests)
-            context!!.checkCallingOrSelfPermission(PERMISSION) == PackageManager.PERMISSION_GRANTED
+            context!!.checkCallingOrSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
         } else {
-            context!!.checkCallingPermission(PERMISSION) == PackageManager.PERMISSION_GRANTED
+            context!!.checkCallingPermission(permission) == PackageManager.PERMISSION_GRANTED
         }
 
     /** Returns true if the calling package is known to be "rogue" and should be blocked.
