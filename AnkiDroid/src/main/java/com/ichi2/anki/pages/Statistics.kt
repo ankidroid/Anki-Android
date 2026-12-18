@@ -12,6 +12,7 @@ import androidx.core.content.ContextCompat.getSystemService
 import com.ichi2.anki.CollectionManager
 import com.ichi2.anki.CollectionManager.withCol
 import com.ichi2.anki.CommonString
+import com.ichi2.anki.DeckPicker
 import com.ichi2.anki.R
 import com.ichi2.anki.common.time.TimeManager
 import com.ichi2.anki.common.time.getTimestamp
@@ -58,6 +59,10 @@ class Statistics : PageFragment(R.layout.page_statistics) {
                 true
             }
         }
+
+        // SingleFragmentActivity already applies the top inset to the fragment container.
+        binding.appBar.fitsSystemWindows = requireActivity() is DeckPicker
+
         registerDeckSelectedHandler(action = ::onDeckSelected)
         requireActivity().launchCatchingTask {
             withProgress {
