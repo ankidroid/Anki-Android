@@ -15,6 +15,10 @@ import android.database.Cursor
 import android.database.MatrixCursor
 import android.database.sqlite.SQLiteQueryBuilder
 import android.net.Uri
+import android.os.ParcelFileDescriptor
+import android.system.ErrnoException
+import android.system.Os
+import android.system.OsConstants
 import android.webkit.MimeTypeMap
 import androidx.core.net.toUri
 import anki.scheduler.CardAnswer
@@ -58,6 +62,7 @@ import org.json.JSONArray
 import org.json.JSONException
 import timber.log.Timber
 import java.io.File
+import java.io.FileNotFoundException
 import java.io.IOException
 
 /**
@@ -107,6 +112,7 @@ class CardContentProvider : ContentProvider() {
         private const val DECK_SELECTED = 4001
         private const val DECKS_ID = 4002
         private const val MEDIA = 5000
+        private const val MEDIA_FILE_BY_NAME = 5002
         private const val CARDS = 6000
         private const val CARD_ID = 6001
         private val uriMatcher = UriMatcher(UriMatcher.NO_MATCH)
@@ -206,6 +212,7 @@ class CardContentProvider : ContentProvider() {
             addUri("decks/#", DECKS_ID)
             addUri("selected_deck/", DECK_SELECTED)
             addUri("media", MEDIA)
+            addUri("media/files/*", MEDIA_FILE_BY_NAME)
             addUri("cards", CARDS)
             addUri("cards/#", CARD_ID)
 
@@ -243,6 +250,35 @@ class CardContentProvider : ContentProvider() {
             CARDS -> FlashCardsContract.Card.CONTENT_TYPE
             CARD_ID -> FlashCardsContract.Card.CONTENT_ITEM_TYPE
             else -> throw IllegalArgumentException("uri $uri is not supported")
+        }
+    }
+
+    override fun openFile(
+        uri: Uri,
+        mode: String,
+    ): ParcelFileDescriptor {
+        if (uriMatcher.match(uri) != MEDIA_FILE_BY_NAME || mode != "r") {
+            throw FileNotFoundException("Only read-only media file URIs can be opened")
+        }
+        if (!hasReadWritePermission()) throwSecurityException("openFile", uri)
+        val name = uri.lastPathSegment.orEmpty()
+        if (name.isBlank() || name == "." || name == ".." || name.any { it == '/' || it == '\\' || it.isISOControl() }) {
+            throw FileNotFoundException("Invalid media filename")
+        }
+        val root = getColUnsafe().media.dir.canonicalFile
+        val file = File(root, name)
+        try {
+            val descriptor = Os.open(file.path, OsConstants.O_RDONLY or OsConstants.O_NOFOLLOW or OsConstants.O_NONBLOCK, 0)
+            try {
+                if (!OsConstants.S_ISREG(Os.fstat(descriptor).st_mode)) {
+                    throw FileNotFoundException("Media entry is not a regular file")
+                }
+                return ParcelFileDescriptor.dup(descriptor)
+            } finally {
+                Os.close(descriptor)
+            }
+        } catch (_: ErrnoException) {
+            throw FileNotFoundException("Media file could not be opened")
         }
     }
 

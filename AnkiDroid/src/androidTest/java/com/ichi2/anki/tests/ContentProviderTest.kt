@@ -67,6 +67,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import timber.log.Timber
+import java.io.File
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
@@ -79,6 +80,35 @@ import kotlin.test.junit.JUnitAsserter.assertNotNull
  * These tests should cover all supported operations for each URI.
  */
 class ContentProviderTest : InstrumentedTest() {
+    @Test
+    fun mediaFilesCanBeReadThroughTheProvider() {
+        val root = FlashCardsContract.AUTHORITY_URI
+        for (extension in listOf("jpg", "mp3", "mp4")) {
+            val name = "provider media test.$extension"
+            val file = File(col.media.dir, name)
+            val bytes = byteArrayOf(3, 5, 7)
+            check(file.createNewFile())
+            try {
+                file.writeBytes(bytes)
+                val uri =
+                    root
+                        .buildUpon()
+                        .appendPath("media")
+                        .appendPath("files")
+                        .appendPath(name)
+                        .build()
+                val descriptor = checkNotNull(contentResolver.openFileDescriptor(uri, "r"))
+                val actual =
+                    android.os.ParcelFileDescriptor
+                        .AutoCloseInputStream(descriptor)
+                        .use { it.readBytes() }
+                org.junit.Assert.assertArrayEquals(bytes, actual)
+            } finally {
+                file.delete()
+            }
+        }
+    }
+
     @get:Rule
     var runtimePermissionRule = grantPermissions(storagePermission, FlashCardsContract.getPermission())
 
