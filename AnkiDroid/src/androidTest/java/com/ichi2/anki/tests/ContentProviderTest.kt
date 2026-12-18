@@ -11,6 +11,7 @@ import android.content.ContentValues
 import android.database.Cursor
 import android.database.CursorWindow
 import android.net.Uri
+import androidx.test.platform.app.InstrumentationRegistry
 import anki.cards.FsrsMemoryState
 import anki.notetypes.StockNotetype
 import com.ichi2.anki.CollectionManager
@@ -82,6 +83,11 @@ import kotlin.test.junit.JUnitAsserter.assertNotNull
 class ContentProviderTest : InstrumentedTest() {
     @Test
     fun mediaFilesCanBeReadThroughTheProvider() {
+        val packageName = testContext.packageName
+        InstrumentationRegistry.getInstrumentation().uiAutomation.grantRuntimePermission(
+            packageName,
+            "$packageName.permission.READ_COLLECTION_MEDIA",
+        )
         val root = FlashCardsContract.AUTHORITY_URI
         for (extension in listOf("jpg", "mp3", "mp4")) {
             val name = "provider media test.$extension"
@@ -110,12 +116,7 @@ class ContentProviderTest : InstrumentedTest() {
     }
 
     @get:Rule
-    var runtimePermissionRule =
-        grantPermissions(
-            storagePermission,
-            FlashCardsContract.getPermission(),
-            "${FlashCardsContract.AUTHORITY_URI.authority!!.removeSuffix(".flashcards")}.permission.READ_COLLECTION_MEDIA",
-        )
+    var runtimePermissionRule = grantPermissions(storagePermission, FlashCardsContract.getPermission())
 
     // Whether tear down should be executed. I.e. if set up was not cancelled.
     private var tearDown = false

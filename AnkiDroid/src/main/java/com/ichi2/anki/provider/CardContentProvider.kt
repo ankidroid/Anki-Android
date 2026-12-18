@@ -261,7 +261,7 @@ class CardContentProvider : ContentProvider() {
         if (uriMatcher.match(uri) != MEDIA_FILE_BY_NAME || mode != "r") {
             throw FileNotFoundException("Only read-only media file URIs can be opened")
         }
-        if (!hasReadWritePermission() || !hasProviderPermission(MEDIA_PERMISSION)) {
+        if (!hasReadWritePermission() || !hasMediaReadPermission()) {
             throwSecurityException("openFile", uri)
         }
         val name = uri.lastPathSegment.orEmpty()
@@ -1524,13 +1524,18 @@ class CardContentProvider : ContentProvider() {
         return String.format(format, javaClass.simpleName, methodName, path, callingPackage)
     }
 
-    private fun hasReadWritePermission(): Boolean = hasProviderPermission(PERMISSION)
-
-    private fun hasProviderPermission(permission: String): Boolean =
-        if (BuildConfig.DEBUG) { // Allow self-calling of the provider only in debug builds (e.g. for unit tests)
-            context!!.checkCallingOrSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
+    private fun hasMediaReadPermission(): Boolean =
+        if (BuildConfig.DEBUG) {
+            context!!.checkCallingOrSelfPermission(MEDIA_PERMISSION) == PackageManager.PERMISSION_GRANTED
         } else {
-            context!!.checkCallingPermission(permission) == PackageManager.PERMISSION_GRANTED
+            context!!.checkCallingPermission(MEDIA_PERMISSION) == PackageManager.PERMISSION_GRANTED
+        }
+
+    private fun hasReadWritePermission(): Boolean =
+        if (BuildConfig.DEBUG) { // Allow self-calling of the provider only in debug builds (e.g. for unit tests)
+            context!!.checkCallingOrSelfPermission(PERMISSION) == PackageManager.PERMISSION_GRANTED
+        } else {
+            context!!.checkCallingPermission(PERMISSION) == PackageManager.PERMISSION_GRANTED
         }
 
     /** Returns true if the calling package is known to be "rogue" and should be blocked.
