@@ -89,6 +89,12 @@ import java.io.IOException
 class CardContentProvider : ContentProvider() {
     private val applicationStartup = ContentProviderStartup()
 
+    /**
+     * Held from checking a note's guid until the note is added, so another note insert
+     * can't add the same guid in between. Other inserts, such as media, don't take it
+     */
+    private val noteInsertLock = Any()
+
     companion object {
         // URI types
         private const val NOTES = 1000
@@ -875,10 +881,18 @@ class CardContentProvider : ContentProvider() {
             }
 
         val insertedCount =
-            if (match == NOTES && deckId != null) {
-                bulkInsertNotes(values, deckId)
+            if (match == NOTES) {
+                synchronized(noteInsertLock) {
+                    // check every row first: a bad guid must not leave the earlier rows inserted
+                    requireUnusedGuids(getColUnsafe(), values.asList())
+                    if (deckId != null) {
+                        bulkInsertNotes(values, deckId)
+                    } else {
+                        // deckId not specified, so default to #super implementation (as in spec version 1)
+                        super.bulkInsert(uri, values)
+                    }
+                }
             } else {
-                // deckId not specified, so default to #super implementation (as in spec version 1)
                 super.bulkInsert(uri, values)
             }
 
@@ -887,6 +901,24 @@ class CardContentProvider : ContentProvider() {
         }
 
         return insertedCount
+    }
+
+    /**
+     * @throws IllegalArgumentException if a [FlashCardsContract.Note.GUID] is blank, repeated or already in use
+     */
+    private fun requireUnusedGuids(
+        col: Collection,
+        values: List<ContentValues>,
+    ) {
+        val guids = values.mapNotNull { it.getAsString(FlashCardsContract.Note.GUID) }
+        require(guids.none { it.isBlank() }) { "GUID must not be blank" }
+        require(guids.size == guids.toSet().size) { "GUID is repeated" }
+        // 'guid' has no index: query in chunks, staying under SQLite's variable limit
+        for (chunk in guids.chunked(900)) {
+            val placeholders = chunk.joinToString { "?" }
+            val used = col.db.queryScalar("select count() from notes where guid in ($placeholders)", *chunk.toTypedArray())
+            require(used == 0) { "GUID is already in use" }
+        }
     }
 
     /**
@@ -931,6 +963,7 @@ class CardContentProvider : ContentProvider() {
             if (tags != null) {
                 newNote.setTagsFromStr(col, tags)
             }
+            values.getAsString(FlashCardsContract.Note.GUID)?.let { newNote.guId = it }
             // Add to collection
             col.addNote(newNote, deckId)
             for (card: Card in newNote.cards(col)) {
@@ -956,35 +989,38 @@ class CardContentProvider : ContentProvider() {
         // Find out what data the user is requesting
         val insertedUri =
             when (uriMatcher.match(uri)) {
-                NOTES -> {
+                NOTES ->
+                    synchronized(noteInsertLock) {
                 /* Insert new note with specified fields and tags
                  */
-                    val noteTypeId = values!!.getAsLong(FlashCardsContract.Note.MID)
-                    val flds = values.getAsString(FlashCardsContract.Note.FLDS)
-                    val tags = values.getAsString(FlashCardsContract.Note.TAGS)
+                        val noteTypeId = values!!.getAsLong(FlashCardsContract.Note.MID)
+                        val flds = values.getAsString(FlashCardsContract.Note.FLDS)
+                        val tags = values.getAsString(FlashCardsContract.Note.TAGS)
+                        requireUnusedGuids(col, listOf(values))
 //                val allowEmpty = AllowEmpty.fromBoolean(values.getAsBoolean(FlashCardsContract.Note.ALLOW_EMPTY))
-                    // Create empty note
-                    val newNote = Note.fromNotetypeId(col, noteTypeId)
-                    // Set fields
-                    val fldsArray = Utils.splitFields(flds)
-                    // Check that correct number of flds specified
-                    if (fldsArray.size != newNote.fields.size) {
-                        throw IllegalArgumentException("Incorrect flds argument : $flds")
-                    }
-                    var idx = 0
-                    while (idx < fldsArray.size) {
-                        newNote.setField(idx, fldsArray[idx])
-                        idx++
-                    }
-                    // Set tags
-                    if (tags != null) {
-                        newNote.setTagsFromStr(col, tags)
-                    }
-                    // Add to collection
-                    col.addNote(newNote, newNote.notetype.did)
+                        // Create empty note
+                        val newNote = Note.fromNotetypeId(col, noteTypeId)
+                        // Set fields
+                        val fldsArray = Utils.splitFields(flds)
+                        // Check that correct number of flds specified
+                        if (fldsArray.size != newNote.fields.size) {
+                            throw IllegalArgumentException("Incorrect flds argument : $flds")
+                        }
+                        var idx = 0
+                        while (idx < fldsArray.size) {
+                            newNote.setField(idx, fldsArray[idx])
+                            idx++
+                        }
+                        // Set tags
+                        if (tags != null) {
+                            newNote.setTagsFromStr(col, tags)
+                        }
+                        values.getAsString(FlashCardsContract.Note.GUID)?.let { newNote.guId = it }
+                        // Add to collection
+                        col.addNote(newNote, newNote.notetype.did)
 
-                    Uri.withAppendedPath(uri, newNote.id.toString())
-                }
+                        Uri.withAppendedPath(uri, newNote.id.toString())
+                    }
                 NOTES_ID -> throw IllegalArgumentException("Not possible to insert note with specific ID")
                 NOTES_ID_CARDS, NOTES_ID_CARDS_ORD -> throw IllegalArgumentException(
                     "Not possible to insert cards directly (only through NOTES)",
