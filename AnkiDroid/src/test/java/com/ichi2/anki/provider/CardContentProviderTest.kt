@@ -2,7 +2,10 @@
 
 package com.ichi2.anki.provider
 
+import android.content.ContentProvider
 import android.content.ContentValues
+import android.database.Cursor
+import android.net.Uri
 import android.os.Process
 import androidx.core.net.toUri
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -23,9 +26,12 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowBinder
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
@@ -148,6 +154,34 @@ class CardContentProviderTest : RobolectricTest() {
         assertTrue(notesWithGuid("race-guid") <= 1, "notes stored with the raced guid")
     }
 
+    @Test
+    fun `a stalled media insert does not block note inserts`() {
+        StalledFileProvider.entered = CountDownLatch(1)
+        StalledFileProvider.release = CountDownLatch(1)
+        Robolectric.buildContentProvider(StalledFileProvider::class.java).create(StalledFileProvider.AUTHORITY)
+        // finish provider startup, so a call from another thread doesn't wait for the main looper
+        advanceRobolectricLooper()
+        val mediaValues =
+            ContentValues().apply {
+                put(FlashCardsContract.AnkiMedia.FILE_URI, "content://${StalledFileProvider.AUTHORITY}/a.mp3")
+                put(FlashCardsContract.AnkiMedia.PREFERRED_NAME, "a")
+            }
+        // another client's media file is slow to read
+        val media = thread { runCatching { provider.insert("content://$authority/media".toUri(), mediaValues) } }
+        var note: Thread? = null
+        try {
+            assertTrue(StalledFileProvider.entered.await(10, TimeUnit.SECONDS), "media insert reached the file provider")
+            val noteInsert = thread { runCatching { provider.insert(notesUri(), noteValues("front", null)) } }
+            note = noteInsert
+            noteInsert.join(5_000)
+            assertFalse(noteInsert.isAlive, "note insert waited for the unrelated media insert")
+        } finally {
+            StalledFileProvider.release.countDown()
+            media.join(10_000)
+            note?.join(10_000)
+        }
+    }
+
     private fun notesUri(withDeck: Boolean = false) =
         "content://$authority/notes".toUri().let { uri ->
             if (!withDeck) return@let uri
@@ -225,5 +259,48 @@ class CardContentProviderTest : RobolectricTest() {
         val deck = assertNotNull(col.decks.getLegacy(deckId))
         deck.description = description
         col.decks.save(deck)
+    }
+}
+
+/** A file provider which doesn't answer [getType] until the test releases it */
+class StalledFileProvider : ContentProvider() {
+    override fun onCreate() = true
+
+    override fun getType(uri: Uri): String {
+        entered.countDown()
+        release.await(10, TimeUnit.SECONDS)
+        return "audio/mpeg"
+    }
+
+    override fun query(
+        uri: Uri,
+        projection: Array<out String>?,
+        selection: String?,
+        selectionArgs: Array<out String>?,
+        sortOrder: String?,
+    ): Cursor? = null
+
+    override fun insert(
+        uri: Uri,
+        values: ContentValues?,
+    ): Uri? = null
+
+    override fun delete(
+        uri: Uri,
+        selection: String?,
+        selectionArgs: Array<out String>?,
+    ) = 0
+
+    override fun update(
+        uri: Uri,
+        values: ContentValues?,
+        selection: String?,
+        selectionArgs: Array<out String>?,
+    ) = 0
+
+    companion object {
+        const val AUTHORITY = "stalled.files"
+        lateinit var entered: CountDownLatch
+        lateinit var release: CountDownLatch
     }
 }

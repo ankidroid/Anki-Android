@@ -89,6 +89,12 @@ import java.io.IOException
 class CardContentProvider : ContentProvider() {
     private val applicationStartup = ContentProviderStartup()
 
+    /**
+     * Held from checking a note's guid until the note is added, so another note insert
+     * can't add the same guid in between. Other inserts, such as media, don't take it
+     */
+    private val noteInsertLock = Any()
+
     companion object {
         // URI types
         private const val NOTES = 1000
@@ -853,8 +859,6 @@ class CardContentProvider : ContentProvider() {
      * @param values for notes uri, it is acceptable for values to contain null items. Such items will be skipped
      * @return number of notes added (does not include existing notes that were updated)
      */
-    // synchronized: another insert must not add a guid between the guid check and the insert
-    @Synchronized
     override fun bulkInsert(
         uri: Uri,
         values: Array<ContentValues>,
@@ -876,16 +880,19 @@ class CardContentProvider : ContentProvider() {
                 null
             }
 
-        // check every row first: a bad guid must not leave the earlier rows inserted
-        if (match == NOTES) {
-            requireUnusedGuids(getColUnsafe(), values.asList())
-        }
-
         val insertedCount =
-            if (match == NOTES && deckId != null) {
-                bulkInsertNotes(values, deckId)
+            if (match == NOTES) {
+                synchronized(noteInsertLock) {
+                    // check every row first: a bad guid must not leave the earlier rows inserted
+                    requireUnusedGuids(getColUnsafe(), values.asList())
+                    if (deckId != null) {
+                        bulkInsertNotes(values, deckId)
+                    } else {
+                        // deckId not specified, so default to #super implementation (as in spec version 1)
+                        super.bulkInsert(uri, values)
+                    }
+                }
             } else {
-                // deckId not specified, so default to #super implementation (as in spec version 1)
                 super.bulkInsert(uri, values)
             }
 
@@ -969,8 +976,6 @@ class CardContentProvider : ContentProvider() {
         return result
     }
 
-    // synchronized: another insert must not add a guid between the guid check and the insert
-    @Synchronized
     override fun insert(
         uri: Uri,
         values: ContentValues?,
@@ -984,37 +989,38 @@ class CardContentProvider : ContentProvider() {
         // Find out what data the user is requesting
         val insertedUri =
             when (uriMatcher.match(uri)) {
-                NOTES -> {
+                NOTES ->
+                    synchronized(noteInsertLock) {
                 /* Insert new note with specified fields and tags
                  */
-                    val noteTypeId = values!!.getAsLong(FlashCardsContract.Note.MID)
-                    val flds = values.getAsString(FlashCardsContract.Note.FLDS)
-                    val tags = values.getAsString(FlashCardsContract.Note.TAGS)
-                    requireUnusedGuids(col, listOf(values))
+                        val noteTypeId = values!!.getAsLong(FlashCardsContract.Note.MID)
+                        val flds = values.getAsString(FlashCardsContract.Note.FLDS)
+                        val tags = values.getAsString(FlashCardsContract.Note.TAGS)
+                        requireUnusedGuids(col, listOf(values))
 //                val allowEmpty = AllowEmpty.fromBoolean(values.getAsBoolean(FlashCardsContract.Note.ALLOW_EMPTY))
-                    // Create empty note
-                    val newNote = Note.fromNotetypeId(col, noteTypeId)
-                    // Set fields
-                    val fldsArray = Utils.splitFields(flds)
-                    // Check that correct number of flds specified
-                    if (fldsArray.size != newNote.fields.size) {
-                        throw IllegalArgumentException("Incorrect flds argument : $flds")
-                    }
-                    var idx = 0
-                    while (idx < fldsArray.size) {
-                        newNote.setField(idx, fldsArray[idx])
-                        idx++
-                    }
-                    // Set tags
-                    if (tags != null) {
-                        newNote.setTagsFromStr(col, tags)
-                    }
-                    values.getAsString(FlashCardsContract.Note.GUID)?.let { newNote.guId = it }
-                    // Add to collection
-                    col.addNote(newNote, newNote.notetype.did)
+                        // Create empty note
+                        val newNote = Note.fromNotetypeId(col, noteTypeId)
+                        // Set fields
+                        val fldsArray = Utils.splitFields(flds)
+                        // Check that correct number of flds specified
+                        if (fldsArray.size != newNote.fields.size) {
+                            throw IllegalArgumentException("Incorrect flds argument : $flds")
+                        }
+                        var idx = 0
+                        while (idx < fldsArray.size) {
+                            newNote.setField(idx, fldsArray[idx])
+                            idx++
+                        }
+                        // Set tags
+                        if (tags != null) {
+                            newNote.setTagsFromStr(col, tags)
+                        }
+                        values.getAsString(FlashCardsContract.Note.GUID)?.let { newNote.guId = it }
+                        // Add to collection
+                        col.addNote(newNote, newNote.notetype.did)
 
-                    Uri.withAppendedPath(uri, newNote.id.toString())
-                }
+                        Uri.withAppendedPath(uri, newNote.id.toString())
+                    }
                 NOTES_ID -> throw IllegalArgumentException("Not possible to insert note with specific ID")
                 NOTES_ID_CARDS, NOTES_ID_CARDS_ORD -> throw IllegalArgumentException(
                     "Not possible to insert cards directly (only through NOTES)",
