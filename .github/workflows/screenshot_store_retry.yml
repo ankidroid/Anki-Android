@@ -26,6 +26,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
       RUN_ID: ${{ github.event.workflow_run.id }}
+      # Keep in sync with MAX_BASELINE_ATTEMPTS in wait_for_screenshot_baseline.js
       MAX_ATTEMPTS: 3
     steps:
       # SECURITY: never check out code here.
