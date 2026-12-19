@@ -11,9 +11,11 @@ import android.content.ContentValues
 import android.database.Cursor
 import android.database.CursorWindow
 import android.net.Uri
+import android.os.Build
 import androidx.test.platform.app.InstrumentationRegistry
 import anki.cards.FsrsMemoryState
 import anki.notetypes.StockNotetype
+import com.ichi2.anki.BuildConfig
 import com.ichi2.anki.CollectionManager
 import com.ichi2.anki.Flag
 import com.ichi2.anki.FlashCardsContract
@@ -83,6 +85,11 @@ import kotlin.test.junit.JUnitAsserter.assertNotNull
 class ContentProviderTest : InstrumentedTest() {
     @Test
     fun mediaFilesCanBeReadThroughTheProvider() {
+        assumeTrue("Only debug providers allow calls from the test host process", BuildConfig.DEBUG)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
+            assumeTrue("Granting the media permission requires API 28", false)
+            return
+        }
         val packageName = testContext.packageName
         InstrumentationRegistry.getInstrumentation().uiAutomation.grantRuntimePermission(
             packageName,
