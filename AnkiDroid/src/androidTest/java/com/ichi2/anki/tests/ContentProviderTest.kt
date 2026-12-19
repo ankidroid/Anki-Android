@@ -85,7 +85,7 @@ import kotlin.test.junit.JUnitAsserter.assertNotNull
 class ContentProviderTest : InstrumentedTest() {
     @Test
     fun mediaFilesCanBeReadThroughTheProvider() {
-        assumeTrue("Only debug providers allow calls from the test host process", BuildConfig.DEBUG)
+        assumeTrue("The test host requests media permission only in the debug build type", BuildConfig.BUILD_TYPE == "debug")
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
             assumeTrue("Granting the media permission requires API 28", false)
             return
