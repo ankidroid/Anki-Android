@@ -34,6 +34,13 @@ GitHub can leave jobs running after their merge group has been removed.
 `cancel_merge_queue_runs.yml` is triggered when a temporary merge queue branch is deleted.
 The workflow cancels unfinished runs for unmerged groups.
 
+### Screenshot baseline retry
+
+Without a baseline for a commit, `Screenshots: Compare` fails on every PR based on it.
+
+`screenshot_store_retry.yml` re-runs a failed baseline on `main` or `dependency-updates`,
+up to three attempts in total.
+
 ### Automatic publish
 
 An automatic alpha publish is performed every Monday at 04:30 UTC. This publish is skipped if:
