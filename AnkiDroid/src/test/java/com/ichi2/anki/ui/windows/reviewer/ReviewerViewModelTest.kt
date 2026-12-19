@@ -15,6 +15,8 @@ import com.ichi2.anki.preferences.reviewer.ViewerAction
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import org.json.JSONTokener
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
@@ -27,6 +29,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 
 @RunWith(AndroidJUnit4::class)
 class ReviewerViewModelTest : RobolectricTest() {
@@ -203,5 +206,41 @@ class ReviewerViewModelTest : RobolectricTest() {
                 advanceUntilIdle()
                 assertEquals(1, col.getCard(card.id).reps)
             }
+        }
+
+    @Test
+    fun `auto advance starts after interrupted audio`() =
+        runTest {
+            addBasicNote("[sound:question.mkv]", "answer")
+            updateDeckConfig(col.decks.selected()) {
+                autoplay = true
+                secondsToShowQuestion = 5.0
+                secondsToShowAnswer = 0.0
+                jsonObject.put("waitForAudio", true)
+            }
+            val viewModel = ReviewerViewModel(SavedStateHandle()).also { viewModelStore.put("reviewer", it) }
+            viewModel.onPageFinished(false)
+            advanceUntilIdle()
+            val questionPlayback = assertNotNull(viewModel.cardMediaPlayer.playAvTagsJob)
+            assertTrue(questionPlayback.isActive, "the question audio should be playing")
+
+            // leaving the study screen stops the audio
+            viewModel.setSoundPlayerEnabled(false)
+            // the interrupted audio stops on a real IO thread
+            repeat(500) {
+                runCurrent()
+                if (!questionPlayback.isCompleted || viewModel.cardMediaPlayer.isEnabled) Thread.sleep(10)
+            }
+            assertTrue(questionPlayback.isCompleted, "the question audio should have stopped")
+            assertFalse(viewModel.cardMediaPlayer.isEnabled)
+            viewModel.setSoundPlayerEnabled(true)
+            runCurrent()
+
+            viewModel.executeAction(ViewerAction.TOGGLE_AUTO_ADVANCE)
+            runCurrent()
+            advanceTimeBy(6.seconds)
+            runCurrent()
+
+            assertTrue(viewModel.showingAnswer.value, "the question timer never showed the answer")
         }
 }

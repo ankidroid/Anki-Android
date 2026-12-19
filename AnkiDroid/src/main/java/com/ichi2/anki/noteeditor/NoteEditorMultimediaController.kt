@@ -298,6 +298,9 @@ internal class NoteEditorMultimediaController(
                     val formattedValue = field.formattedValue
                     // An empty media result must not replace selected text or mark the note changed.
                     if (field.type != EFieldType.TEXT && formattedValue.isNullOrEmpty()) return@launchCatchingTask
+                    // Also check if the media file is empty (0 bytes) - importMediaToDirectory returns early
+                    // for empty files, but the formattedValue may still contain a tag if the original file exists
+                    if (field.type != EFieldType.TEXT && field.mediaFile?.length() == 0L) return@launchCatchingTask
                     if (field.type === EFieldType.TEXT) {
                         fieldEditText.setText(formattedValue)
                     } else if (fieldEditText.text != null) {

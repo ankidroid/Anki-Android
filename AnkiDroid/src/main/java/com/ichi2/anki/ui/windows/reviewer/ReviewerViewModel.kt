@@ -429,12 +429,19 @@ class ReviewerViewModel(
             }
         actionFeedbackFlow.emit(message)
 
-        if (autoAdvance.shouldWaitForAudio() && cardMediaPlayer.isPlaying) return
-
-        if (showingAnswer.value) {
-            autoAdvance.onShowAnswer()
-        } else {
-            autoAdvance.onShowQuestion()
+        // If auto advance is being enabled, start the timer immediately
+        // The check for waiting for audio only applies when audio is currently playing
+        // If audio was interrupted and re-enabled, the timer should still start
+        if (autoAdvance.isEnabled) {
+            if (autoAdvance.shouldWaitForAudio() && cardMediaPlayer.isPlaying) {
+                // Audio is playing, onMediaGroupCompleted will trigger the timer
+                return
+            }
+            if (showingAnswer.value) {
+                autoAdvance.onShowAnswer()
+            } else {
+                autoAdvance.onShowQuestion()
+            }
         }
     }
 
