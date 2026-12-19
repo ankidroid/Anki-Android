@@ -11,8 +11,11 @@ import android.content.ContentValues
 import android.database.Cursor
 import android.database.CursorWindow
 import android.net.Uri
+import android.os.Build
+import androidx.test.platform.app.InstrumentationRegistry
 import anki.cards.FsrsMemoryState
 import anki.notetypes.StockNotetype
+import com.ichi2.anki.BuildConfig
 import com.ichi2.anki.CollectionManager
 import com.ichi2.anki.Flag
 import com.ichi2.anki.FlashCardsContract
@@ -67,6 +70,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import timber.log.Timber
+import java.io.File
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
@@ -79,6 +83,45 @@ import kotlin.test.junit.JUnitAsserter.assertNotNull
  * These tests should cover all supported operations for each URI.
  */
 class ContentProviderTest : InstrumentedTest() {
+    @Test
+    fun mediaFilesCanBeReadThroughTheProvider() {
+        assumeTrue("The test host requests media permission only in the debug build type", BuildConfig.BUILD_TYPE == "debug")
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
+            assumeTrue("Granting the media permission requires API 28", false)
+            return
+        }
+        val packageName = testContext.packageName
+        InstrumentationRegistry.getInstrumentation().uiAutomation.grantRuntimePermission(
+            packageName,
+            "$packageName.permission.READ_COLLECTION_MEDIA",
+        )
+        val root = FlashCardsContract.AUTHORITY_URI
+        for (extension in listOf("jpg", "mp3", "mp4")) {
+            val name = "provider media test.$extension"
+            val file = File(col.media.dir, name)
+            val bytes = byteArrayOf(3, 5, 7)
+            check(file.createNewFile())
+            try {
+                file.writeBytes(bytes)
+                val uri =
+                    root
+                        .buildUpon()
+                        .appendPath("media")
+                        .appendPath("files")
+                        .appendPath(name)
+                        .build()
+                val descriptor = checkNotNull(contentResolver.openFileDescriptor(uri, "r"))
+                val actual =
+                    android.os.ParcelFileDescriptor
+                        .AutoCloseInputStream(descriptor)
+                        .use { it.readBytes() }
+                org.junit.Assert.assertArrayEquals(bytes, actual)
+            } finally {
+                file.delete()
+            }
+        }
+    }
+
     @get:Rule
     var runtimePermissionRule = grantPermissions(storagePermission, FlashCardsContract.getPermission())
 

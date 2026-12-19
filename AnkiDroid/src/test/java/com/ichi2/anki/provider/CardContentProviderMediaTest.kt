@@ -23,7 +23,9 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowBinder
 import org.robolectric.shadows.ShadowContentResolver
 import java.io.File
+import java.io.FileNotFoundException
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -32,6 +34,7 @@ import kotlin.test.assertNull
 class CardContentProviderMediaTest : RobolectricTest() {
     private lateinit var provider: CardContentProvider
     private val authority = "${BuildConfig.APPLICATION_ID}.flashcards"
+    private val mediaPermission = "${BuildConfig.APPLICATION_ID}.permission.READ_COLLECTION_MEDIA"
     private val sourceUri = "content://media-source/cover.png".toUri()
 
     override fun getCollectionStorageMode() = CollectionStorageMode.ON_DISK
@@ -47,6 +50,26 @@ class CardContentProviderMediaTest : RobolectricTest() {
         whenever(sourceProvider.getType(sourceUri)).thenReturn("image/png")
         ShadowContentResolver.registerProviderInternal(sourceUri.authority!!, sourceProvider)
     }
+
+    @Test
+    fun `media endpoint rejects write mode`() {
+        assertFailsWith<FileNotFoundException> { provider.openFile(mediaUri("card #1.jpg"), "rw") }
+    }
+
+    @Test
+    fun `card permission alone does not grant media access`() {
+        assertFailsWith<SecurityException> { provider.openFile(mediaUri("cover.jpg"), "r") }
+    }
+
+    @Test
+    fun `media access rejects encoded paths and missing files`() {
+        grantPermissions(mediaPermission)
+        for (name in listOf("../collection.anki2", "subfolder/clip.mp3", "subfolder\\clip.mp3", "missing.jpg")) {
+            assertFailsWith<FileNotFoundException> { provider.openFile(mediaUri(name), "r") }
+        }
+    }
+
+    private fun mediaUri(name: String): Uri = "content://$authority/media/files".toUri().buildUpon().appendPath(name).build()
 
     @Test
     fun `repeated media imports reuse the existing file`() {
