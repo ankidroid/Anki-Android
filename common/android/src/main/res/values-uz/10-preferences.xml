@@ -27,8 +27,8 @@
     <string name="enabled" comment="Generic label for something that is turned on">Yoqilgan</string>
     <string name="disabled" comment="Generic label for something that is turned off">Öçirilgan</string>
     <plurals name="pref_summ_minutes">
-        <item quantity="one">%d daqiqa</item>
-        <item quantity="other">%d daqiqa</item>
+        <item quantity="one">%d minut</item>
+        <item quantity="other">%d minut</item>
     </plurals>
     <string name="pref_milliseconds">%s ms</string>
     <!-- TODO: move to 20-search-preference so we can contribute upstream (searchpreference_no_results)-->
@@ -50,12 +50,12 @@
     <string name="pref_cat_editing" maxLength="41">Tahrirlaş</string>
     <string name="pref_cat_security" maxLength="41">Xavfsizlik</string>
     <!-- Card template JavaScript API permissions -->
-    <string name="allow_dangerous_js_api_title" maxLength="41">Globally allow dangerous JavaScript APIs</string>
-    <string name="allow_dangerous_js_api_summ">Allows any card or template to read and modify other cards, or your Anki collection data.\nLeave off unless you trust all cards and templates in your collection.</string>
-    <string name="dangerous_js_api_denied_snackbar">Security: Unsafe JavaScript call blocked.\nIf you trust all cards and templates in your collection, this can be unblocked in the advanced settings</string>
+    <string name="allow_dangerous_js_api_title" maxLength="41">Xavfli JavaScript APIʼlariga global miqyosda ruxsat beriş</string>
+    <string name="allow_dangerous_js_api_summ">Bu har qanday karta yoki şablonga boşqa kartalarni yoki Anki kolleksiyangizdagi maʼlumotlarni öqiş va özgartiriş imkonini beradi.\nAgar kolleksiyangizdagi barça karta va şablonlarga töliq işonmasangiz, bu funksiyani yoqmang.</string>
+    <string name="dangerous_js_api_denied_snackbar">Xavfsizlik: Xavfli JavaScript kodini bajariş bloklandi. Agar kolleksiyangizdagi barça kartalar va şablonlarga işonsangiz, buni kengaytirilgan sozlamalar orqali blokdan çiqarişingiz mumkin.</string>
     <!-- External-app launching from card content (intent: / android-app: URLs) -->
     <string name="allow_card_external_launch_title" maxLength="41">Allow cards to launç other apps</string>
-    <string name="allow_card_external_launch_summ">Cards can open other apps on your device, triggering potentially unwanted actions.\nWeb links may still open other apps when this setting is disabled.\nLeave off unless you trust all cards and templates in your collection.</string>
+    <string name="allow_card_external_launch_summ">Kartalar qurilmangizdagi boşqa ilovalarni öçişi va ehtimol siz istamagan harakatlarni bajarişi mumkin.\nBu sozlama öçirilgan bölsa ham, veb-havolalar boşqa ilovalarni öçişi mumkin.\nAgar kolleksiyangizdagi barça karta va şablonlarga töliq işonmasangiz, bu funksiyani yoqmang.</string>
     <string name="card_external_launch_denied_snackbar">Security: Card blocked from launçing another app.\nIf you trust all cards and templates in your collection, this can be unblocked in the advanced settings</string>
     <!-- preferences.xml entries-->
     <string name="whiteboard_stroke_width" maxLength="41">Çiziq kengligi</string>
@@ -144,9 +144,9 @@
     <string name="select_locale_title">Tilni tanlaş</string>
     <string name="software_render" maxLength="41">Qurilma renderini öçiriş</string>
     <string name="software_render_summ">Qurilma renderi tezroq, lekin muammolarga duç kelişi mumkin, xususan, Android 8/8.1ʼda. Agar siz kartani takrorlaş foydalanuvçi interfeysi qismlarini körmasangiz, uşbu sozlamani sinab köring.</string>
-    <string name="disable_extended_text_ui" maxLength="41">Disable single-field edit mode</string>
+    <string name="disable_extended_text_ui" maxLength="41">Yagona maydon tahrirlaş rejimini öçiriş</string>
     <!--See: multimedia_editor_popup_cloze. We can\'t use format strings as this is auto-generated-->
-    <string name="disable_extended_text_ui_summ">Allows \'Cloze deletion\' context menu when in landscape mode.</string>
+    <string name="disable_extended_text_ui_summ">Albom (gorizontal) rejimida \'Böşliqni töldiriş\' kontekst menyusini yoqiş</string>
     <string name="vertical_centering" maxLength="41">Markazga tenglaştiriş</string>
     <string name="vertical_centering_summ">Kartalar tarkibini vertikal ravişda markazga tekislaş</string>
     <string name="pref_double_tap_time_interval" maxLength="41">Ikki marta bosiş intervali</string>
@@ -158,7 +158,7 @@
     <string name="show_large_answer_buttons" maxLength="41">Katta javob tugmalarini körsatiş</string>
     <string name="show_large_answer_buttons_summ">Javob tugmalarini 2 qatorda körsatiş</string>
     <string name="remove_animations" maxLength="41">Animatsiyalarni öçiriş</string>
-    <string name="remove_animations_summary">Also enabled if animations are removed on the system settings</string>
+    <string name="remove_animations_summary">Agar tizim sozlamalarida animatsiyalar öçirilgan bölsa, bu ham faollaşadi</string>
     <string name="show_top_bar" maxLength="41">Yuqorigi panelni körsatiş</string>
     <string name="show_top_bar_summary">Kartalar soni, javob vaqti, bayroq va belgini yuqorigi panelda körsatiş</string>
     <string name="show_progress" maxLength="41">Qança qolganini körsatiş</string>
@@ -168,14 +168,14 @@
     <string name="use_current" maxLength="41">Yangi kartalar uçun dasta</string>
     <string name="learn_cutoff" maxLength="41">Oldindan örganiş çegarasi</string>
     <string name="time_limit" maxLength="41">Vaqt çegarasi</string>
-    <string name="timeboxing" maxLength="41">Timeboxing</string>
-    <string name="use_timebox" maxLength="41">Use timebox</string>
-    <string name="time_limit_label" maxLength="41">Time limit</string>
+    <string name="timeboxing" maxLength="41">Vaqtni bloklaş</string>
+    <string name="use_timebox" maxLength="41">Vaqtni bloklaşni işlatiş</string>
+    <string name="time_limit_label" maxLength="41">Vaqt limiti</string>
     <plurals name="timebox_minutes_suffix">
         <item quantity="one">min</item>
-        <item quantity="other">mins</item>
+        <item quantity="other">min</item>
     </plurals>
-    <string name="pref_timebox_help_summary">Timeboxing divides your study into şorter sessions to help you stay focused. When the time limit is reaçed, you\'ll see how many cards you studied and can çoose to take a break or continue.</string>
+    <string name="pref_timebox_help_summary">Vaqtni bloklaş usuli diqqatni jamlaşga yordam beriş uçun öqiş jarayonini qisqaroq sessiyalarga ajratadi. Belgilangan vaqt tugagaç, siz qança kartani örganib çiqqaningizni körasiz hamda tanaffus qiliş yoki öqişni davom ettirişni tanlaşingiz mumkin.</string>
     <string name="day_offset_with_description" maxLength="41">Keyingi kun boşlanişi</string>
     <plurals name="day_offset_summ" comment="%d is going to be replaced with the number of hours past midnight. It can be replaced if something else suits better the translation">
         <item quantity="one" comment="Consider keeping the unbreakable space after the digit">Yarim tundan %d soatdan söng</item>
@@ -196,7 +196,7 @@
     <string name="thirdparty_apps_title" maxLength="41">Uçinçi tomon API ilovalari</string>
     <string name="thirdparty_apps_summary">Luğatlar, yordamçi dasturlar kabi AnkiDroid APIʼdan foydalanadigan ilovalar röyxatini köriş.</string>
     <string name="pref_controls_reviews_tab" maxLength="41" comment="Name of the tab to configure controls for the reviews screen">Takrorlaşlar</string>
-    <string name="pref_controls_previews_tab" maxLength="41" comment="Name of the tab to configure controls for the previews screen">Oldindan köriş</string>
+    <string name="pref_controls_previews_tab" maxLength="41" comment="Name of the tab to configure controls for the previews screen">Razm</string>
     <string name="toggle_backside_only" maxLength="41" comment="Control setting that toggles \'Backside only\' in the previews screen">Faqat orqa tarafini körsatiş</string>
     <!-- Appearance settings -->
     <string name="pref_cat_reviewer" maxLength="41">Örganiş ekrani</string>
@@ -230,76 +230,76 @@
          ################################## Review reminders ###################################
          ####################################################################################### -->
     <!-- Entry points -->
-    <string name="review_reminders_title" maxLength="41" comment="Name of the review reminders feature. Used as a settings screen title, a toolbar title, and the name of the notification channel review reminders are posted to.">Review reminders</string>
-    <string name="review_reminders_summary_app_wide" comment="The descriptor for reminders that are attached to the whole app rather than a single deck.">App-wide</string>
-    <string name="review_reminders_summary_deck_specific" comment="The descriptor for reminders attached to one particular deck.">Deck-specific</string>
-    <string name="review_reminders_load_error" comment="Error dialog shown when stored review reminders could not be read back. Technical details follow this text.">An error occurred while loading your review reminders, corrupted reminders have been deleted. Details:</string>
+    <string name="review_reminders_title" maxLength="41" comment="Name of the review reminders feature. Used as a settings screen title, a toolbar title, and the name of the notification channel review reminders are posted to.">Bildirişnomalarni körib çiqiş</string>
+    <string name="review_reminders_summary_app_wide" comment="The descriptor for reminders that are attached to the whole app rather than a single deck.">Ilova böylab</string>
+    <string name="review_reminders_summary_deck_specific" comment="The descriptor for reminders attached to one particular deck.">Muayyan dasta uçun</string>
+    <string name="review_reminders_load_error" comment="Error dialog shown when stored review reminders could not be read back. Technical details follow this text.">Takrorlaş bildirişnomalarini yuklaşda xatolik yuz berdi; buzilgan bildirişnomalar öçirib taşlandi. Tafsilotlar:</string>
     <!-- Schedule reminders screen -->
     <string name="schedule_reminders_title" maxLength="28" comment="Name of the menu option for scheduling review reminders for a deck.">Sçedule reminders</string>
     <string name="add_reminder" comment="Label for the add reminder button in the screen for adding and editing review reminders">Bildirişnoma qöşiş</string>
     <string name="you_have_no_review_reminders" comment="Text that appears in the review reminder editing screen when there are no reminders set">Siza heç qanday takrorlaş bildirişnomalari yöq</string>
     <string name="schedule_reminders_troubleshoot_menu" maxLength="28" comment="Text in a menu button which opens a screen for diagnosing why review reminders may not be delivered.">Troubleşoot</string>
-    <string name="schedule_reminders_notification_settings_menu" maxLength="28" comment="Text in a menu button which opens the operating system notification settings for the app.">Notification settings</string>
+    <string name="schedule_reminders_notification_settings_menu" maxLength="28" comment="Text in a menu button which opens the operating system notification settings for the app.">Bildirişnoma sozlamalari</string>
     <string name="schedule_reminders_list_content_description" comment="Accessibility description of the list showing scheduled review reminders.">List of sçeduled review reminders</string>
-    <string name="schedule_reminders_deck_not_found" comment="Shown in place of a deck name when the deck a review reminder points at no longer exists.">Deck not found</string>
-    <string name="schedule_reminders_unavailable" comment="Pop-up text shown when review reminders cannot be delivered at all, such as due to missing permissions.">Reminders are unavailable</string>
-    <string name="schedule_reminders_fix" comment="Text for the button which, when pressed, opens the review reminder troubleshooting screen for fixing issues with review reminders.">Fix</string>
-    <string name="schedule_reminders_added" comment="Pop-up text which confirms a new review reminder was created.">Successfully added new review reminder</string>
-    <string name="schedule_reminders_deleted" comment="Pop-up text which confirms a review reminder was deleted.">Successfully deleted review reminder</string>
-    <string name="schedule_reminders_edited" comment="Pop-up text which confirms an existing review reminder was changed.">Successfully edited review reminder</string>
+    <string name="schedule_reminders_deck_not_found" comment="Shown in place of a deck name when the deck a review reminder points at no longer exists.">Dasta topilmadi</string>
+    <string name="schedule_reminders_unavailable" comment="Pop-up text shown when review reminders cannot be delivered at all, such as due to missing permissions.">Bildirişnomalar mavjud emas</string>
+    <string name="schedule_reminders_fix" comment="Text for the button which, when pressed, opens the review reminder troubleshooting screen for fixing issues with review reminders.">Tuzatiş</string>
+    <string name="schedule_reminders_added" comment="Pop-up text which confirms a new review reminder was created.">Yangi takrorlaş bildirişnomasi muvaffaqiyatli qöşildi</string>
+    <string name="schedule_reminders_deleted" comment="Pop-up text which confirms a review reminder was deleted.">Takrorlaş bildirişnomasi muvaffaqiyatli öçirib taşlandi</string>
+    <string name="schedule_reminders_edited" comment="Pop-up text which confirms an existing review reminder was changed.">Takrorlaş bildirişnomasi muvaffaqiyatli özgartirildi</string>
     <!-- Add / edit reminder dialog -->
     <string name="add_review_reminder" comment="Title of the dialog for creating a new review reminder.">Takrorlaş bildirişnomasini qöşiş</string>
     <string name="edit_review_reminder" comment="Title of the dialog for editing an existing review reminder.">Takrorlaş bildirişnomasini tahrirlaş</string>
-    <string name="add_edit_reminder_time_label" comment="Label of the field for choosing what time of day a review reminder fires.">Time:</string>
-    <string name="add_edit_reminder_deck_label" comment="Label of the field for choosing which deck a review reminder applies to.">Deck:</string>
-    <string name="add_edit_reminder_advanced_label" comment="Header of the collapsible section holding extra review reminder customization options.">Advanced settings</string>
-    <string name="add_edit_reminder_card_threshold_label" comment="Label of the field setting the minimum number of due cards needed before a review reminder fires.">Card threşold:</string>
-    <string name="add_edit_reminder_card_threshold_description" comment="Explanation shown under the card threshold field.">Do not send me notifications if there are less than this many cards due</string>
-    <string name="add_edit_reminder_only_notify_if_no_reviews_label" comment="Label of the switch suppressing a review reminder on days which have already had reviews.">Only notify me if no reviews have been done today</string>
-    <string name="add_edit_reminder_card_threshold_error_not_a_number" comment="Validation error shown when the review reminder card threshold field does not hold a whole number.">Please enter a whole number of cards</string>
-    <string name="add_edit_reminder_card_threshold_error_negative" comment="Validation error shown when the review reminder card threshold field holds a negative number.">The threşold must be at least 0</string>
-    <string name="add_edit_reminder_count_toward_threshold_heading" comment="Heading above the advanced review reminder options for choosing which kinds of cards (new / learning / to review) count toward the reminder\'s card threshold.">Count these cards toward the threshold:</string>
-    <string name="add_edit_reminder_delete_confirmation_title" comment="Title of the dialog confirming deletion of a review reminder.">Delete this reminder?</string>
-    <string name="add_edit_reminder_delete_confirmation_message" comment="Body of the dialog confirming deletion of a review reminder.">This action cannot be undone.</string>
+    <string name="add_edit_reminder_time_label" comment="Label of the field for choosing what time of day a review reminder fires.">Vaqt:</string>
+    <string name="add_edit_reminder_deck_label" comment="Label of the field for choosing which deck a review reminder applies to.">Dasta:</string>
+    <string name="add_edit_reminder_advanced_label" comment="Header of the collapsible section holding extra review reminder customization options.">Kengaytirilgan sozlamalar</string>
+    <string name="add_edit_reminder_card_threshold_label" comment="Label of the field setting the minimum number of due cards needed before a review reminder fires.">Karta bösağasi:</string>
+    <string name="add_edit_reminder_card_threshold_description" comment="Explanation shown under the card threshold field.">Agar örganiş kerak bölgan kartalar soni bundan kam bölsa, menga bildirişnoma yuborilmasin</string>
+    <string name="add_edit_reminder_only_notify_if_no_reviews_label" comment="Label of the switch suppressing a review reminder on days which have already had reviews.">Agar bugun heç qanday takrorlaş qilinmagan bölsa, menga bildirişnoma yuborilsin</string>
+    <string name="add_edit_reminder_card_threshold_error_not_a_number" comment="Validation error shown when the review reminder card threshold field does not hold a whole number.">Iltimos, kartalar sonini butun son körinişida kiriting</string>
+    <string name="add_edit_reminder_card_threshold_error_negative" comment="Validation error shown when the review reminder card threshold field holds a negative number.">Bösağa kamida 0 bölişi kerak</string>
+    <string name="add_edit_reminder_count_toward_threshold_heading" comment="Heading above the advanced review reminder options for choosing which kinds of cards (new / learning / to review) count toward the reminder\'s card threshold.">Uşbu kartalarni belgilangan bösağaga hisoblaş:</string>
+    <string name="add_edit_reminder_delete_confirmation_title" comment="Title of the dialog confirming deletion of a review reminder.">Uşbu bildirişnoma öçirib taşlansinmi?</string>
+    <string name="add_edit_reminder_delete_confirmation_message" comment="Body of the dialog confirming deletion of a review reminder.">Bu amalni ortga qaytarib bölmaydi.</string>
     <!-- Reminder troubleshooting screen -->
-    <string name="reminder_troubleshooting_summary_error" comment="Overall verdict shown at the top of the review reminder troubleshooting screen when reminders cannot be delivered at all.">Reminders are unavailable.</string>
-    <string name="reminder_troubleshooting_summary_warning" comment="Overall verdict shown at the top of the review reminder troubleshooting screen when reminders may be delayed or suppressed.">Reminders may not work correctly.</string>
+    <string name="reminder_troubleshooting_summary_error" comment="Overall verdict shown at the top of the review reminder troubleshooting screen when reminders cannot be delivered at all.">Bildirişnomalar mavjud emas.</string>
+    <string name="reminder_troubleshooting_summary_warning" comment="Overall verdict shown at the top of the review reminder troubleshooting screen when reminders may be delayed or suppressed.">Bildirişnomalar töğri işlamasligi mumkin.</string>
     <string name="reminder_troubleshooting_summary_ok" comment="Overall verdict shown at the top of the review reminder troubleshooting screen when no issues are found.">Your reminders şould work as expected.</string>
     <string name="reminder_troubleshooting_footer" comment="Closing advice at the bottom of the review reminder troubleshooting screen.">Different devices have different notification restriction settings. Çeck your system settings or searç online if issues persist.</string>
     <!-- Troubleshooting check titles -->
-    <string name="reminder_troubleshooting_check_notification_permission" comment="Name of a review reminder troubleshooting check: whether the app may post notifications.">Notification permission</string>
+    <string name="reminder_troubleshooting_check_notification_permission" comment="Name of a review reminder troubleshooting check: whether the app may post notifications.">Bildirişnomalar uçun ruxsat</string>
     <string name="reminder_troubleshooting_check_notification_channel" comment="Name of a review reminder troubleshooting check: whether the review reminders notification channel is turned on.">Notification çannel</string>
-    <string name="reminder_troubleshooting_check_do_not_disturb" comment="Name of a review reminder troubleshooting check: whether the system Do Not Disturb mode is active.">Do not disturb</string>
-    <string name="reminder_troubleshooting_check_battery_optimization" comment="Name of a review reminder troubleshooting check: whether the system restricts the app\'s background battery usage.">Battery optimization</string>
-    <string name="reminder_troubleshooting_check_power_saving_mode" comment="Name of a review reminder troubleshooting check: whether the system power saving mode is active.">Power saving mode</string>
-    <string name="reminder_troubleshooting_check_exact_alarm_permission" comment="Name of a review reminder troubleshooting check: whether the app has permission to schedule alarms at exact times.">Alarms &amp; reminders permission</string>
+    <string name="reminder_troubleshooting_check_do_not_disturb" comment="Name of a review reminder troubleshooting check: whether the system Do Not Disturb mode is active.">Bezovta qilinmasin</string>
+    <string name="reminder_troubleshooting_check_battery_optimization" comment="Name of a review reminder troubleshooting check: whether the system restricts the app\'s background battery usage.">Batareya optimizatsiyasi</string>
+    <string name="reminder_troubleshooting_check_power_saving_mode" comment="Name of a review reminder troubleshooting check: whether the system power saving mode is active.">Energiyani tejaş rejimi</string>
+    <string name="reminder_troubleshooting_check_exact_alarm_permission" comment="Name of a review reminder troubleshooting check: whether the app has permission to schedule alarms at exact times.">Budilknik va bildirişnoma ruxsatlari</string>
     <!-- Troubleshooting check statuses -->
-    <string name="reminder_troubleshooting_status_granted" comment="Status of a review reminder troubleshooting check: the permission has been given.">Granted</string>
-    <string name="reminder_troubleshooting_status_denied" comment="Status of a review reminder troubleshooting check: the permission has not been given.">Denied</string>
-    <string name="reminder_troubleshooting_status_on" comment="Status of a review reminder troubleshooting check: the system setting is active.">On</string>
-    <string name="reminder_troubleshooting_status_off" comment="Status of a review reminder troubleshooting check: the system setting is not active.">Off</string>
-    <string name="reminder_troubleshooting_status_unrestricted" comment="Status of the review reminder battery optimization check: the app may run freely in the background.">Unrestricted</string>
-    <string name="reminder_troubleshooting_status_optimized" comment="Status of the review reminder battery optimization check: the system may delay the app in the background.">Optimized</string>
-    <string name="reminder_troubleshooting_status_restricted" comment="Status of the review reminder battery optimization check: the app is barred from running in the background.">Restricted</string>
+    <string name="reminder_troubleshooting_status_granted" comment="Status of a review reminder troubleshooting check: the permission has been given.">Ruxsat berilgan</string>
+    <string name="reminder_troubleshooting_status_denied" comment="Status of a review reminder troubleshooting check: the permission has not been given.">Ruxsat berilmagan</string>
+    <string name="reminder_troubleshooting_status_on" comment="Status of a review reminder troubleshooting check: the system setting is active.">Yoniq</string>
+    <string name="reminder_troubleshooting_status_off" comment="Status of a review reminder troubleshooting check: the system setting is not active.">Öçiq</string>
+    <string name="reminder_troubleshooting_status_unrestricted" comment="Status of the review reminder battery optimization check: the app may run freely in the background.">Çeklovsiz</string>
+    <string name="reminder_troubleshooting_status_optimized" comment="Status of the review reminder battery optimization check: the system may delay the app in the background.">Optimal</string>
+    <string name="reminder_troubleshooting_status_restricted" comment="Status of the review reminder battery optimization check: the app is barred from running in the background.">Çeklangan</string>
     <!-- Troubleshooting check explanations -->
     <string name="reminder_troubleshooting_explanation_notification_channel" comment="Explains why review reminders need notification permissions to work correctly.">The review reminder notification çannel must be enabled</string>
-    <string name="reminder_troubleshooting_explanation_do_not_disturb" comment="Explains why review reminders may need Do Not Disturb to be disabled to work correctly.">Do Not Disturb may mute reminder notifications</string>
-    <string name="reminder_troubleshooting_explanation_battery_optimized" comment="Explains to the user that AnkiDroid\'s battery usage is optimized, and that battery usage may need to be enabled for review reminders to work correctly.">Battery optimization may delay reminders</string>
-    <string name="reminder_troubleshooting_explanation_battery_restricted" comment="Explains to the user that AnkiDroid\'s battery usage is restricted, and that battery usage may need to be enabled for review reminders to work correctly.">Background usage is disabled. Reminders may not be delivered</string>
-    <string name="reminder_troubleshooting_explanation_power_saving_mode" comment="Explains why review reminders may need power saving mode to be disabled to work correctly.">Power saving mode may prevent timely delivery of reminders</string>
+    <string name="reminder_troubleshooting_explanation_do_not_disturb" comment="Explains why review reminders may need Do Not Disturb to be disabled to work correctly.">“Bezovta qilinmasin” rejimi bildirishnomalar ovozini öçirib qöyişi mumkin</string>
+    <string name="reminder_troubleshooting_explanation_battery_optimized" comment="Explains to the user that AnkiDroid\'s battery usage is optimized, and that battery usage may need to be enabled for review reminders to work correctly.">Batareya optimizatsiyasi bildirişnomalarni keçiktirişi mumkin</string>
+    <string name="reminder_troubleshooting_explanation_battery_restricted" comment="Explains to the user that AnkiDroid\'s battery usage is restricted, and that battery usage may need to be enabled for review reminders to work correctly.">Orqa fonda foydalaniş öçirilgan. Bildirişnomalar yetkazib berilmasligi mumkin</string>
+    <string name="reminder_troubleshooting_explanation_power_saving_mode" comment="Explains why review reminders may need power saving mode to be disabled to work correctly.">Energiyani tejaş rejimi bildirişnomalarning öz vaqtida yetkazilişiga tösqinlik qilişi mumkin</string>
     <string name="reminder_troubleshooting_explanation_exact_alarm" comment="Explains that AnkiDroid cannot schedule alarms at exact times unless the exact-alarm permission is granted.">Required to sçedule reminders at exact times</string>
     <!-- Troubleshooting check actions -->
-    <string name="reminder_troubleshooting_action_grant_permission" comment="Button resolving a failing review reminder troubleshooting check by asking for a permission.">Grant permission</string>
+    <string name="reminder_troubleshooting_action_grant_permission" comment="Button resolving a failing review reminder troubleshooting check by asking for a permission.">Ruxsat beriş</string>
     <string name="reminder_troubleshooting_action_enable_notification_channel" comment="Button resolving a failing review reminder troubleshooting check by opening the operating system notification settings screen.">Enable notification çannel</string>
-    <string name="reminder_troubleshooting_action_disable_battery_optimization" comment="Button resolving a failing review reminder troubleshooting check by asking the user to exempt the app from battery optimization.">Disable battery optimization</string>
-    <string name="reminder_troubleshooting_action_open_battery_settings" comment="Button resolving a failing review reminder troubleshooting check by opening the operating system battery settings screen.">Open battery settings</string>
+    <string name="reminder_troubleshooting_action_disable_battery_optimization" comment="Button resolving a failing review reminder troubleshooting check by asking the user to exempt the app from battery optimization.">Batareya optimizatsiyasini öçiriş</string>
+    <string name="reminder_troubleshooting_action_open_battery_settings" comment="Button resolving a failing review reminder troubleshooting check by opening the operating system battery settings screen.">Batareya sozlamalarini oçiş</string>
     <!-- Notification content -->
-    <string name="review_reminder_notification_title_all_decks" comment="Title of a review reminder notification which is attached to the whole app rather than a single deck.">It\'s time to study your cards</string>
-    <string name="review_reminder_notification_title_deck" comment="Title of a review reminder notification for one deck. The parameter is the deck name; the quotation marks are to clearly separate the user-chosen name from the app\'s own text.">It\'s time to study \"%s\"</string>
-    <string name="review_reminder_notification_snooze_button" comment="Notification button postponing a review reminder by a certain amount of time. The parameter is a duration like \'1h\', \'5m\', etc.">Snooze %s</string>
+    <string name="review_reminder_notification_title_all_decks" comment="Title of a review reminder notification which is attached to the whole app rather than a single deck.">Kartalaringizni örganiş vaqti keldi</string>
+    <string name="review_reminder_notification_title_deck" comment="Title of a review reminder notification for one deck. The parameter is the deck name; the quotation marks are to clearly separate the user-chosen name from the app\'s own text.">“%s”ni örganiş vaqti keldi</string>
+    <string name="review_reminder_notification_snooze_button" comment="Notification button postponing a review reminder by a certain amount of time. The parameter is a duration like \'1h\', \'5m\', etc.">%sʼni keyinga qoldiriş</string>
     <plurals name="review_reminder_notification_cards_due" comment="Body of a review reminder notification. The parameter is the number of cards due.">
-        <item quantity="one">%d card due</item>
-        <item quantity="other">%d cards due</item>
+        <item quantity="one">%d ta kartaning vaqti keldi</item>
+        <item quantity="other">%d ta kartaning vaqti keldi</item>
     </plurals>
     <!-- studyoptions -->
     <string name="studyoptions_limit_select_tags">Teglarni tanlaş</string>
@@ -311,7 +311,7 @@
     <string name="analytics_title" maxLength="41">Funksiyalarni işlatişimni ulaşiş</string>
     <string name="analytics_summ">Dasturçilarga odamlar qaysi funksiyalardan foydalanayotganligini körişga yordam beriş orqali AnkiDroidʼga hissa qöşişingiz mumkin</string>
     <string name="note_editor_replace_newlines" maxLength="41">Yangi qatorlarni HTML bilan almaştiriş</string>
-    <string name="note_editor_replace_newlines_summ">In the note editor, convert any instances of &lt;br&gt; to newlines when editing a card.</string>
+    <string name="note_editor_replace_newlines_summ">Kartani tahrirlaş jarayonida, qayd muharriridagi barça &lt;br&gt; belgilarini yangi qatorlarga aylantiriş.</string>
     <string name="type_in_answer_focus" maxLength="41">‘Javobni kiritiş’ maydoniga ötiş</string>
     <string name="type_in_answer_focus_summ">Örganiş ekranida ‘javobni kiritiş’ maydoniga avtomatik tarzda ötiş</string>
     <!-- About -->
@@ -319,7 +319,7 @@
     <string name="pref_cat_about_title" maxLength="41">AnkiDroid haqida</string>
     <string name="contributors_title">Hissa qöşganlar</string>
     <string name="about_contributors_description"><![CDATA[Bular — bizning ajoyib <a href=\"%1$s\">hissadorlarimiz</a>. Siz ham dasturlaş, tarjima qiliş, donat qiliş va <a href=\"%2$s\">boşqa yöllar</a> orqali AnkiDroidʼga yordam berişingiz mumkin!]]></string>
-    <string name="about_contributors_description_no_donate"><![CDATA[These are our awesome <a href=\"%1$s\">contributors</a>. You can help AnkiDroid too by programming, translating and <a href=\"%2$s\">more</a>!]]></string>
+    <string name="about_contributors_description_no_donate"><![CDATA[Bular — bizning ajoyib <a href=\"%1$s\">hissadorlarimiz</a>. Siz ham dasturlaş, tarjima qiliş, donat qiliş va <a href=\"%2$s\">boşqa yöllar</a> orqali AnkiDroidʼga yordam berişingiz mumkin!]]></string>
     <string name="license">Litsenziya</string>
     <string name="license_description"><![CDATA[AnkiDroid <a href=\"%1$s\">GPL-3.0</a> va <a href=\"%2$s\">AGPL-3.0</a> litsenziyalari ostida çiqarilgan, dastur kodi <a href=\"%3$s\">GitHubda</a> mavjud]]></string>
     <string name="other_licenses"><![CDATA[AnkiDroid, şuningdek, turli oçiq kodli <a href=\"%1$s\">litsenziyalar</a> asosida tarqatilgan uçinçi tomon kutubxonalari va piktogrammalaridan foydalanadi.]]></string>
@@ -344,8 +344,8 @@
     <string name="toggle_auto_advance" maxLength="28">Avtomatik ilgarilaşni yoqiş/öçiriş</string>
     <string name="enable_auto_advance" maxLength="28">Avto‑ilgarilaşni yoqiş</string>
     <string name="disable_auto_advance" maxLength="28">Avto‑ilgarilaşni öçiriş</string>
-    <string name="enable_voice_recording" maxLength="28">Enable voice recording</string>
-    <string name="disable_voice_recording" maxLength="28">Disable voice recording</string>
+    <string name="enable_voice_recording" maxLength="28">Ovoz yozib olişni yoqiş</string>
+    <string name="disable_voice_recording" maxLength="28">Ovoz yozib olişni öçiriş</string>
     <!-- Select card side -->
     <string name="card_side_selection_title">Karta tarafini tanlaş</string>
     <string name="card_side_question">Savol</string>
@@ -360,8 +360,8 @@
     <string name="pref_cat_experimental" maxLength="41" tools:ignore="UnusedResources">Tajribaviy</string>
     <string name="readtext_deprecation_warn">AnkiDroid boşqa Anki mijozlari bilan mos tuşadigan va köproq ovozlar va tilni ijro etiş uçun takomillaştirişlarni öz içiga olgan yaxşiroq nutq sintezatori mexanizmini taqdim etdi!\n\nImkon qadar tezroq yangilang, çunki bu sozlama tez orada öçiriladi.</string>
     <string name="readtext_reviewer_warn" tools:ignore="UnusedResources">Iltimos, yangi nutq sintezatori formatiga yangilang</string>
-    <string name="allow_templates_to_record_audio" maxLength="41">Allow templates to record audio</string>
-    <string name="template_is_trying_to_record_audio">This template is trying to record audio</string>
+    <string name="allow_templates_to_record_audio" maxLength="41">Şablonlarga audio yozib olişga ruxsat beriş</string>
+    <string name="template_is_trying_to_record_audio">Uşbu şablon audio yozib olişga urinmoqda</string>
     <!-- Developer options -->
     <string name="pref_cat_dev_options" maxLength="41">Dasturçi parametrlari</string>
     <string name="dev_options_enabled_pref" maxLength="41">Dasturçi parametrlarini yoqiş</string>
@@ -434,8 +434,8 @@
     <string name="ignore_display_cutout" maxLength="41">Displey qirqimiga eʼtibor berilmasin</string>
     <string name="show_answer_buttons" maxLength="41">Javob tugmalarini körsatiş</string>
     <string name="hide_hard_and_easy" maxLength="41">‘Qiyin’ va ‘Oson’ tugmalarini yaşiriş</string>
-    <string name="answer_buttons_theme_colors" maxLength="41" comment="Use the same color in the answer buttons, matching the theme\'s color instead of Anki\'s">Use theme colors</string>
-    <string name="answer_buttons_hidden" comment="Shown in the preview of the answer buttons settings when the answer buttons are hidden">Buttons hidden</string>
+    <string name="answer_buttons_theme_colors" maxLength="41" comment="Use the same color in the answer buttons, matching the theme\'s color instead of Anki\'s">Tema ranglarini işlatiş</string>
+    <string name="answer_buttons_hidden" comment="Shown in the preview of the answer buttons settings when the answer buttons are hidden">Tugmalar yaşirilgan</string>
     <string name="reviewer_frame_style" maxLength="41">Freym stili</string>
     <string name="reviewer_frame_style_card" maxLength="41" comment="Style name of the \'Card\' card frame of the Study Screen">Karta</string>
     <string name="reviewer_frame_style_box" maxLength="41" comment="Style name of the \'Box\' card frame of the Study Screen">Quti</string>
@@ -449,15 +449,15 @@
     <string name="new_study_screen_summ"><![CDATA[Örganiş ekrani takomillaştirildi va joriy ekranni almaştiradi. Eski ekranning baʼzi xususiyatlari özgartirildi yoki öçirildi. Iltimos, <a href="%1$s">fikr-mulohazalaringiz</a> yoki <a href="%2$s">baglar</a> haqida xabar bering.]]></string>
     <string name="show_answer_feedback" maxLength="41">Javob firk-mulohazalarini körsatiş</string>
     <string name="screen" maxLength="41">Ekran</string>
-    <string name="also_assign_binding_to_show_answer" comment="Question shown after assigning binding to an \'Answer\' command, asking whether it should also be assigned to the \'Show answer\'; %1$s is \'Show answer\'">Also assign to ‘%1$s’?</string>
-    <string name="dialog_skip" comment="Skip assigning binding to \'Show answer\'">Skip</string>
-    <string name="dialog_assign" comment="Assign binding to \'Answer\' command">Assign</string>
+    <string name="also_assign_binding_to_show_answer" comment="Question shown after assigning binding to an \'Answer\' command, asking whether it should also be assigned to the \'Show answer\'; %1$s is \'Show answer\'">Şuningdek, ‘%1$sʼga biriktirilsinmi?</string>
+    <string name="dialog_skip" comment="Skip assigning binding to \'Show answer\'">Ötkazib yuboriş</string>
+    <string name="dialog_assign" comment="Assign binding to \'Answer\' command">Biriktiriş</string>
     <!--Keyboard shortcuts dialog-->
     <string name="open_settings" comment="Description of the shortcut that opens the app settings">Sozlamalarni oçiş</string>
     <string name="related_settings_title" comment="Title of the section for related settings">Aloqador sozlamalar</string>
     <!-- External Directory Selection Preference -->
-    <string name="pref_directory_not_set" comment="Summary of the AnkiDroid directory setting when no directory is set">Not set</string>
-    <string name="pref_custom_path" maxLength="41" comment="Dialog button letting the user type a directory path manually">Custom path</string>
-    <string name="pref_enter_custom_path" maxLength="41">Enter custom path</string>
-    <string name="pref_directory_not_writable">Directory is not writable</string>
+    <string name="pref_directory_not_set" comment="Summary of the AnkiDroid directory setting when no directory is set">Belgilanmagan</string>
+    <string name="pref_custom_path" maxLength="41" comment="Dialog button letting the user type a directory path manually">Maxsus yöl</string>
+    <string name="pref_enter_custom_path" maxLength="41">Maxsus yöl kiritiş</string>
+    <string name="pref_directory_not_writable">Jildga yozib bölmaydi</string>
 </resources>

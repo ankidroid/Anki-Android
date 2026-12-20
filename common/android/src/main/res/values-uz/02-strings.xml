@@ -69,11 +69,11 @@
     <string name="leech_notification">Karta yopişqoq deb belgilandi</string>
     <string name="webview_crash_unknown">Nomaʼlum xatolik</string>
     <string name="webview_crash_unknwon_detailed">Bunga WebViewʼdagi içki xatolik sabab böldi</string>
-    <string name="webview_crash_oom">Out of memory</string>
+    <string name="webview_crash_oom">Xotira yetarli emas</string>
     <string name="webview_crash_oom_details">WebView tizim tomonidan tugatildi. Bu, odatda, dasturning xotirasi tugaşi bilan sodir böladi, köpinça katta şriftlar yoki katta media fayllar tufayli.</string>
     <string name="webview_crash_nonfatal">WebView işdan çiqdi. Sababi: %s</string>
     <string name="webview_crash_fatal">Kritik xatolik: WebView işdan çiqdi. Sababi: %s</string>
-    <string name="webview_crash_loop_dialog_title">System WebView rendering failure</string>
+    <string name="webview_crash_loop_dialog_title">Tizim WebView renderlaşda xatolik</string>
     <string name="webview_crash_loop_dialog_content">Tizim WebView “%1$s” kartasini körsata olmadi.\n %2$s</string>
     <string name="slide_to_cancel" comment="Message shown when pressing the record button">Bekor qiliş uçun suring</string>
     <string name="filter_by_flags" maxLength="41">Bayroqlar</string>
@@ -125,7 +125,7 @@
     <string name="card_editor_reposition_card" comment="reposition a card in the new queue" maxLength="28">Örnini özgartiriş</string>
     <string name="card_editor_reset_card" maxLength="28">Progressni öçiriş</string>
     <string name="card_editor_reschedule_card" comment="Action to reschedule a card" maxLength="28">Vaqtini almaştiriş</string>
-    <string name="card_editor_preview_card" comment="Button offering to preview some card(s)" maxLength="28">Oldindan köriş</string>
+    <string name="card_editor_preview_card" comment="Button offering to preview some card(s)" maxLength="28">Razm soliş</string>
     <string name="copy_as_markdown" comment="Copies text to the clipboard as Markdown" maxLength="28">Markdown sifatida nusxa oliş</string>
     <string name="preview_progress_bar_text" comment="What card we are on out of how many in card previewer progress bar">%2$d dan %1$d</string>
     <string name="rename" comment="Confirm that the renaming action should be processed." maxLength="28">Nomini özgartiriş</string>
@@ -172,7 +172,7 @@
     <string name="tag_editor_add_feedback_existing">Mavjud bölgan “%1$s” tegi tanlandi</string>
     <string name="tag_already_exists">Teg allaqaçon mavjud</string>
     <string name="error_name_exists">Uşbu nom allaqaçon mavjud</string>
-    <string name="warning_find_and_replace">Consider backing up your collection from DeckPicker before using this option!</string>
+    <string name="warning_find_and_replace">Uşbu opsiyadan foydalanişdan oldin, iltimos, DeckPickerʼdagi kolleksiyangiz zaxira nusxasini yarating!</string>
     <!-- Time spans -->
     <!-- Currently only used if exporting APKG fails -->
     <string name="apk_share_error">apkg faylni ulaşişda xatolik yuz berdi</string>
@@ -219,11 +219,11 @@
     <string name="ankidroid_init_failed_storage">Android xatoligi sababli AnkiDroid diskka ruxsati yöq.\n\n%s</string>
     <!-- A Menu item to change the Font Size (currently in the Note Editor) -->
     <string name="menu_font_size" maxLength="28">Şrift ölçami</string>
-    <string name="note_editor_toolbar_layout" maxLength="28">Toolbar layout</string>
-    <string comment="The toolbar is scrollable horizontally" name="note_editor_toolbar_scroll">Scroll</string>
-    <string comment="The toolbar is stacked vertically if it overflows" name="note_editor_toolbar_stack">Stack</string>
+    <string name="note_editor_toolbar_layout" maxLength="28">Asboblar panelining maketi</string>
+    <string comment="The toolbar is scrollable horizontally" name="note_editor_toolbar_scroll">Aylantiriş</string>
+    <string comment="The toolbar is stacked vertically if it overflows" name="note_editor_toolbar_stack">Uyum</string>
     <string comment="The toolbar is not shown" name="note_editor_toolbar_hidden">Yaşirilgan</string>
-    <string name="note_editor_show_previewer" comment="Checkable item stating whether the note editor preview sidebar should be shown" maxLength="28">Şow preview</string>
+    <string name="note_editor_show_previewer" comment="Checkable item stating whether the note editor preview sidebar should be shown" maxLength="28">Razm soliş</string>
     <string name="note_editor_hide_previewer" comment="Checkable item stating whether the note editor preview sidebar should be hidden" maxLength="28">Razmni yaşiriş</string>
     <string name="format_insert_bold">Qalin qilib formatlaş</string>
     <string name="format_insert_italic">Kursiv sifatida formatlaş</string>
@@ -254,8 +254,8 @@
     <string name="dialog_hint_url">URL</string>
     <string name="dialog_hint_certificate">Sertifikat</string>
     <!-- IncrementNumberRangePreference -->
-    <string name="increase_value" comment="Accessibility description for a button that increases a numeric value by 1">Increase value</string>
-    <string name="decrease_value" comment="Accessibility description for a button that decreases a numeric value by 1">Decrease value</string>
+    <string name="increase_value" comment="Accessibility description for a button that increases a numeric value by 1">Ovozini kötariş</string>
+    <string name="decrease_value" comment="Accessibility description for a button that decreases a numeric value by 1">Ovozini pasaytiriş</string>
     <string name="invalid_value" comment="Error message in IncrementerNumberRangePreference when input is not a valid number">Yaroqsiz qiymat</string>
     <string name="maximum_value_is" comment="Error message in IncrementerNumberRangePreference. %d is the maximum allowed value">Maksimal qiymat %d</string>
     <string name="minimum_value_is" comment="Error message in IncrementerNumberRangePreference. %d is the minimum allowed value">Minimal qiymat %d</string>
@@ -351,8 +351,8 @@
     <string name="previewer_back" comment="Name of the back button in the previewer" maxLength="28">Orqaga</string>
     <string name="start_recording">Ovoz yoziş</string>
     <string name="stop_recording">Töxtatiş</string>
-    <string name="pause_recording" comment="Description of a button which pauses an audio recording">Pause</string>
-    <string name="resume_recording" comment="Description of a button which continues a paused audio recording">Resume</string>
+    <string name="pause_recording" comment="Description of a button which pauses an audio recording">Pauza qiliş</string>
+    <string name="resume_recording" comment="Description of a button which continues a paused audio recording">Davom etiş</string>
     <string name="play_recording">Ijro etiş</string>
     <string name="next_recording" comment="Description of a button to go to the next recording">Keyingi</string>
     <!--  AlertDialog in the deleteCardTemplate  -->
