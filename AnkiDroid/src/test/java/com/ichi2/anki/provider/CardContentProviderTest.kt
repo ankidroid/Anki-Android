@@ -5,6 +5,7 @@ package com.ichi2.anki.provider
 import android.content.ContentProvider
 import android.content.ContentValues
 import android.database.Cursor
+import android.database.DatabaseUtils
 import android.net.Uri
 import android.os.Process
 import androidx.core.net.toUri
@@ -180,6 +181,26 @@ class CardContentProviderTest : RobolectricTest() {
             media.join(10_000)
             note?.join(10_000)
         }
+    }
+
+    @Test
+    fun `a queried note row can be copied by leaving out its guid`() {
+        val id = addBasicNote("front", "back").id
+        val row = ContentValues()
+        // a client duplicating a note reads it with the default columns, which include the guid
+        assertNotNull(
+            provider.query("content://$authority/notes/$id".toUri(), FlashCardsContract.Note.DEFAULT_COLUMNS, null, null, null),
+        ).use { cursor ->
+            assertTrue(cursor.moveToFirst(), "the queried note was returned")
+            DatabaseUtils.cursorRowToContentValues(cursor, row)
+        }
+
+        val error = assertFailsWith<IllegalArgumentException> { provider.insert(notesUri(), row) }
+        assertEquals("GUID is already in use: leave it out to insert a copy", error.message)
+
+        row.remove(FlashCardsContract.Note.GUID)
+        assertNotNull(provider.insert(notesUri(), row), "the copied note was inserted")
+        assertEquals(2L, col.db.queryLongScalar("select count(distinct guid) from notes"))
     }
 
     private fun notesUri(withDeck: Boolean = false) =

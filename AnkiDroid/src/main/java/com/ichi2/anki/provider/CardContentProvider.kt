@@ -917,7 +917,7 @@ class CardContentProvider : ContentProvider() {
         for (chunk in guids.chunked(900)) {
             val placeholders = chunk.joinToString { "?" }
             val used = col.db.queryScalar("select count() from notes where guid in ($placeholders)", *chunk.toTypedArray())
-            require(used == 0) { "GUID is already in use" }
+            require(used == 0) { "GUID is already in use: leave it out to insert a copy" }
         }
     }
 
