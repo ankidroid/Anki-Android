@@ -139,6 +139,7 @@ import com.ichi2.anki.deckpicker.SyncIconState
 import com.ichi2.anki.dialogs.AsyncDialogFragment
 import com.ichi2.anki.dialogs.BackupPromptDialog
 import com.ichi2.anki.dialogs.CreateDeckDialog
+import com.ichi2.anki.dialogs.DatabaseErrorDialog
 import com.ichi2.anki.dialogs.DatabaseErrorDialog.CustomExceptionData
 import com.ichi2.anki.dialogs.DatabaseErrorDialog.DatabaseErrorDialogType
 import com.ichi2.anki.dialogs.DeckPickerAnalyticsOptInDialog
@@ -205,6 +206,7 @@ import com.ichi2.anki.ui.internationalization.sentenceCase
 import com.ichi2.anki.ui.windows.permissions.PermissionsActivity
 import com.ichi2.anki.utils.Destination
 import com.ichi2.anki.utils.ShortcutUtils
+import com.ichi2.anki.utils.ext.DIALOG_FRAGMENT_TAG
 import com.ichi2.anki.utils.ext.collectInLifecycle
 import com.ichi2.anki.utils.ext.dismissAllDialogFragments
 import com.ichi2.anki.utils.ext.doOnScrolled
@@ -1038,9 +1040,16 @@ open class DeckPicker :
                     invalidateOptionsMenu()
                     if (showProfileLoadFailureIfAny()) {
                         Timber.i("Showing the startup failure once the profile load failure is closed")
-                    } else {
-                        handleStartupFailure(response.failure)
+                        return
                     }
+                    // The fatal error is replayed on resume. Keep the current recovery step open.
+                    if (
+                        response.failure is DBError &&
+                        supportFragmentManager.findFragmentByTag(DIALOG_FRAGMENT_TAG) is DatabaseErrorDialog
+                    ) {
+                        return
+                    }
+                    handleStartupFailure(response.failure)
                 }
             }
         }
