@@ -19,11 +19,12 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 /**
- * Test of [ReviewerControlPreference.getPreferenceAssignedTo]
+ * Test of [ReviewerControlPreference.getPreferenceAssignedTo], [ReviewerControlPreference.getPreferencesAssignedTo]
+ * and [ReviewerControlPreference.addBinding]
  *
  * `getRelatedPreferences` matches preferences by exact class (`it::class == ReviewerControlPreference::class`),
  * so instances here must be real [ReviewerControlPreference]s rather than a test subclass - `side` and
- * `getPreferenceAssignedTo` are accessed via reflection as they're `protected`.
+ * `getPreferenceAssignedTo` (protected) and `getPreferencesAssignedTo` (private) are accessed via reflection.
  */
 @RunWith(AndroidJUnit4::class)
 class ReviewerControlPreferenceTest : AndroidTest {
@@ -58,6 +59,55 @@ class ReviewerControlPreferenceTest : AndroidTest {
         buildScreen(questionPref, bothPref)
 
         assertEquals(questionPref, bothPref.callGetPreferenceAssignedTo(gesture))
+    }
+
+    @Test
+    fun `side-specific lookup returns only the preferences with an overlapping side`() {
+        val gesture = Binding.GestureInput(Gesture.SWIPE_UP)
+        val questionPref = buildPreference(key = "question", side = CardSide.QUESTION, binding = gesture)
+        val answerPref = buildPreference(key = "answer", side = CardSide.ANSWER, binding = gesture)
+        buildScreen(questionPref, answerPref)
+
+        assertEquals(
+            listOf(questionPref),
+            questionPref.callGetPreferencesAssignedTo(
+                ReviewerBinding(
+                    gesture,
+                    CardSide.QUESTION,
+                ),
+            ),
+        )
+        assertEquals(
+            listOf(answerPref),
+            questionPref.callGetPreferencesAssignedTo(
+                ReviewerBinding(
+                    gesture,
+                    CardSide.ANSWER,
+                ),
+            ),
+        )
+        assertEquals(
+            listOf(questionPref, answerPref),
+            questionPref.callGetPreferencesAssignedTo(
+                ReviewerBinding(
+                    gesture,
+                    CardSide.BOTH,
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun `binding with partial overlap removes the whole binding`() {
+        val gesture = Binding.GestureInput(Gesture.SWIPE_UP)
+        val bothPref = buildPreference(key = "both", side = CardSide.BOTH, binding = gesture)
+        val questionPref = buildPreference(key = "question", side = CardSide.QUESTION)
+        buildScreen(bothPref, questionPref)
+
+        questionPref.addBinding(gesture, CardSide.QUESTION)
+
+        assertEquals(listOf(Pair(gesture, CardSide.QUESTION)), questionPref.getMappableBindings().map { Pair(it.binding, it.side) })
+        assertEquals(emptyList(), bothPref.getMappableBindings().map { Pair(it.binding, it.side) })
     }
 
     private fun buildPreference(
@@ -98,4 +148,12 @@ class ReviewerControlPreferenceTest : AndroidTest {
             "getPreferenceAssignedTo",
             Binding::class.java,
         ).invoke(this, binding) as ControlPreference?
+
+    @Suppress("UNCHECKED_CAST")
+    private fun ReviewerControlPreference.callGetPreferencesAssignedTo(reviewerBinding: ReviewerBinding): List<ReviewerControlPreference> =
+        getJavaMethodAsAccessible(
+            ReviewerControlPreference::class.java,
+            "getPreferencesAssignedTo",
+            ReviewerBinding::class.java,
+        ).invoke(this, reviewerBinding) as List<ReviewerControlPreference>
 }
