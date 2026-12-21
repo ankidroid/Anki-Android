@@ -791,17 +791,18 @@ class CustomStudyDialogTest : RobolectricTest() {
                 assertThat("30 in STUDY_FORGOT is enabled", dialog.positiveButton.isEnabled, equalTo(true))
                 assertThat("30 error in STUDY_FORGOT is null", fragment.binding.detailsEditText2Layout.error, nullValue())
 
-                onSubscreenEditText().perform(replaceText("31"))
-                assertThat("31 in STUDY_FORGOT is disabled", dialog.positiveButton.isEnabled, equalTo(false))
+                onSubscreenEditText().perform(replaceText("3"))
+                fragment.binding.detailsEditText2.append("1")
                 assertThat(
-                    "31 error in STUDY_FORGOT",
-                    fragment.binding.detailsEditText2Layout.error
-                        ?.toString(),
-                    containsString("30"),
+                    "31 can't be typed in STUDY_FORGOT",
+                    fragment.binding.detailsEditText2.text
+                        .toString(),
+                    equalTo("3"),
                 )
+                assertThat("no red warning in STUDY_FORGOT", fragment.binding.detailsEditText2Layout.error, nullValue())
             }
 
-            // EXTEND_NEW boundary values: -99999 (valid), 0 (invalid), 99999 (valid), 100000 (invalid)
+            // EXTEND_NEW boundary values: -99999 (valid), 0 (invalid), 99999 (valid), 100000 (can't be typed)
             withExtendLimitsDialog(ContextMenuOption.EXTEND_NEW) { dialog ->
                 onSubscreenEditText().perform(replaceText("-99999"))
                 assertThat("-99999 in EXTEND_NEW is enabled", dialog.positiveButton.isEnabled, equalTo(true))
@@ -814,9 +815,14 @@ class CustomStudyDialogTest : RobolectricTest() {
                 assertThat("99999 in EXTEND_NEW is enabled", dialog.positiveButton.isEnabled, equalTo(true))
                 assertThat("99999 error is null", binding.detailsEditText2Layout.error, nullValue())
 
-                onSubscreenEditText().perform(replaceText("100000"))
-                assertThat("100000 in EXTEND_NEW is disabled", dialog.positiveButton.isEnabled, equalTo(false))
-                assertThat("100000 error in EXTEND_NEW", binding.detailsEditText2Layout.error?.toString(), containsString("99999"))
+                onSubscreenEditText().perform(replaceText("10000"))
+                binding.detailsEditText2.append("0")
+                assertThat(
+                    "100000 can't be typed in EXTEND_NEW",
+                    binding.detailsEditText2.text.toString(),
+                    equalTo("10000"),
+                )
+                assertThat("no red warning in EXTEND_NEW", binding.detailsEditText2Layout.error, nullValue())
             }
         }
 
@@ -1035,6 +1041,15 @@ class CustomStudyDialogTest : RobolectricTest() {
     }
 
     @Test
+    fun `'preview' caps the input at 5 digits`() {
+        addBasicNote()
+        withStudyPreviewDialog {
+            onSubscreenEditText().perform(replaceText("123456"))
+            assertThat(binding.detailsEditText2.text.toString(), equalTo("12345"))
+        }
+    }
+
+    @Test
     fun `'review ahead' disables Create when no cards are due in the period`() =
         runTest {
             // a card due tomorrow matches 'review ahead by 1 day'
@@ -1231,6 +1246,45 @@ class CustomStudyDialogTest : RobolectricTest() {
                 assertThat("review-ahead: disabled when nothing matches", dialog.positiveButton.isEnabled, equalTo(false))
             }
         }
+
+    @Test
+    fun `'review forgotten cards' caps the input length`() {
+        withCustomStudyFragment(args = argumentsDisplayingSubscreen(ContextMenuOption.STUDY_FORGOT)) { fragment ->
+            onSubscreenEditText().perform(replaceText("123"))
+            assertThat(
+                fragment.binding.detailsEditText2.text
+                    .toString(),
+                equalTo("12"),
+            )
+        }
+    }
+
+    @Test
+    fun `'study by card state or tag' caps the input length`() {
+        withCustomStudyFragment(args = argumentsDisplayingSubscreen(ContextMenuOption.STUDY_TAGS)) { fragment ->
+            onSubscreenEditText().perform(replaceText("123456"))
+            assertThat(
+                fragment.binding.detailsEditText2.text
+                    .toString(),
+                equalTo("12345"),
+            )
+        }
+    }
+
+    @Test
+    fun `'extend limits' dialogs reject digits beyond the range, allowing for the minus sign`() {
+        listOf(ContextMenuOption.EXTEND_NEW, ContextMenuOption.EXTEND_REV).forEach { option ->
+            withExtendLimitsDialog(option) {
+                onSubscreenEditText().perform(replaceText("-10000"))
+                binding.detailsEditText2.append("0")
+                assertThat("$option negative", binding.detailsEditText2.text.toString(), equalTo("-10000"))
+
+                onSubscreenEditText().perform(replaceText("10000"))
+                binding.detailsEditText2.append("0")
+                assertThat("$option positive", binding.detailsEditText2.text.toString(), equalTo("10000"))
+            }
+        }
+    }
 
     /** Adds a note to [deckName] whose card is due tomorrow */
     private fun addNoteDueTomorrow(deckName: String) {
