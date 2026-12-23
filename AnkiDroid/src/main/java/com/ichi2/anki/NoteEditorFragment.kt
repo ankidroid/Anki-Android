@@ -491,23 +491,30 @@ class NoteEditorFragment :
     @VisibleForTesting
     var addNoteErrorMessage: String? = null
 
-    private fun displayErrorSavingNote() {
+    private fun displayErrorSavingNote(
+        note: Note,
+        destinationDeckId: DeckId,
+    ) {
         val errorMessage = snackbarErrorText
         // Anki allows to proceed in case we try to add non cloze text in cloze field with warning,
         // this snackbar helps replicate similar behaviour
         if (errorMessage == TR.addingYouHaveAClozeDeletionNote()) {
-            noClozeDialog(errorMessage)
+            noClozeDialog(errorMessage, note, destinationDeckId)
         } else {
             showSnackbar(errorMessage)
         }
     }
 
-    private fun noClozeDialog(errorMessage: String) {
+    private fun noClozeDialog(
+        errorMessage: String,
+        note: Note,
+        destinationDeckId: DeckId,
+    ) {
         AlertDialog.Builder(requireContext()).show {
             message(text = errorMessage)
             positiveButton(text = TR.actionsSave()) {
                 lifecycleScope.launch {
-                    saveNoteWithProgress()
+                    saveNoteWithProgress(note, destinationDeckId)
                 }
             }
             negativeButton(CommonString.dialog_cancel)
@@ -1274,7 +1281,10 @@ class NoteEditorFragment :
     // SAVE NOTE METHODS
     // ----------------------------------------------------------------------------
 
-    private fun onNoteAdded(count: Int) {
+    private fun onNoteAdded(
+        count: Int,
+        savedNote: Note,
+    ) {
         changed = true
         sourceText = null
         if (caller == NoteEditorCaller.NOTEEDITOR || caller == NoteEditorCaller.NOTEEDITOR_INTENT_ADD || aedictIntent) {
@@ -1290,36 +1300,44 @@ class NoteEditorFragment :
             return
         }
 
-        fieldState.clearHiddenFields()
-        refreshNoteData(FieldChangeType.onNoteAdded(shouldReplaceNewlines()))
+        // Only reset the editor if the user hasn't switched note types while the save was in flight.
+        val isSavedNoteStillActive = editorNote === savedNote
+        if (isSavedNoteStillActive) {
+            fieldState.clearHiddenFields()
+            refreshNoteData(FieldChangeType.onNoteAdded(shouldReplaceNewlines()))
+        }
         // backend text ends with dot
         val successMessage = TR.importingCardsAdded(count).replace(".", "")
         showSnackbar(successMessage, Snackbar.LENGTH_SHORT)
 
-        if (!editFields!!.isEmpty()) {
-            editFields!!.first().focusWithKeyboard()
-        }
+        if (isSavedNoteStillActive) {
+            if (!editFields!!.isEmpty()) {
+                editFields!!.first().focusWithKeyboard()
+            }
 
-        // Reset check for changes to fields
-        isFieldEdited = false
-        isTagsEdited = false
+            // Reset check for changes to fields
+            isFieldEdited = false
+            isTagsEdited = false
+        }
         delegate?.onNoteSaved()
     }
 
-    private suspend fun saveNoteWithProgress() {
-        val destinationDeckId = deckId
+    private suspend fun saveNoteWithProgress(
+        note: Note,
+        destinationDeckId: DeckId,
+    ) {
         // adding current note to collection
         val changes =
             requireActivity().withProgress(resources.getString(CommonString.saving_facts)) {
                 undoableOp {
-                    addNote(editorNote!!, destinationDeckId)
+                    addNote(note, destinationDeckId)
                 }
             }
         if (caller == NoteEditorCaller.NOTEEDITOR_INTENT_ADD) {
             Prefs.lastSharedDeckId = destinationDeckId
         }
         // update UI based on the result, noOfAddedCards
-        onNoteAdded(changes.count)
+        onNoteAdded(changes.count, note)
     }
 
     private fun launchSaveNote() {
@@ -1357,16 +1375,19 @@ class NoteEditorFragment :
 
             reloadRequired = true
 
+            val noteToSave = editorNote!!
+            val destinationDeckId = deckId
+
             // Use addNoteJob to ignore any requests made after the initial add note request, this prevents multiple clicks from crashing the app
             addNoteJob.launch {
-                val noteFieldsCheck = checkNoteFieldsResponse(editorNote!!)
+                val noteFieldsCheck = checkNoteFieldsResponse(noteToSave)
                 if (noteFieldsCheck is NoteFieldsCheckResult.Failure) {
                     addNoteErrorMessage = noteFieldsCheck.localizedMessage ?: getString(CommonString.something_wrong)
-                    displayErrorSavingNote()
+                    displayErrorSavingNote(noteToSave, destinationDeckId)
                     return@launch
                 }
                 addNoteErrorMessage = null
-                saveNoteWithProgress()
+                saveNoteWithProgress(noteToSave, destinationDeckId)
             }
         } else {
             // Regular changes in note content
