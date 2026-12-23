@@ -8,8 +8,11 @@ import androidx.fragment.app.DialogFragment
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentActivity
 import androidx.fragment.app.FragmentManager
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.withResumed
 import com.ichi2.anki.AnkiActivity
 import com.ichi2.anki.utils.showDialogFragmentImpl
+import kotlinx.coroutines.launch
 
 /*
  ************************************************************************************************
@@ -39,6 +42,24 @@ fun FragmentActivity.dismissAllDialogFragments() {
             DIALOG_FRAGMENT_TAG,
             FragmentManager.POP_BACK_STACK_INCLUSIVE,
         )
+    }
+}
+
+/**
+ * Dismisses whatever dialog is showing, waiting for the activity to be resumed if the
+ * [FragmentManager] state has already been saved.
+ *
+ * [dismissAllDialogFragments] silently does nothing once the state is saved, so an operation
+ * which outlives its dialog and completes while the app is in the background would otherwise
+ * leave that dialog open when the user returns.
+ */
+fun FragmentActivity.dismissAllDialogFragmentsWhenResumed() {
+    if (!supportFragmentManager.isStateSaved) {
+        dismissAllDialogFragments()
+        return
+    }
+    lifecycleScope.launch {
+        lifecycle.withResumed { dismissAllDialogFragments() }
     }
 }
 

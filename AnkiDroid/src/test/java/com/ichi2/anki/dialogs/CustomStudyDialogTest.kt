@@ -379,6 +379,57 @@ class CustomStudyDialogTest : RobolectricTest() {
             }
         }
 
+    /** Issue 23939: the dialog must not stay open when its session is created in the background. */
+    @Test
+    fun `the dialog closes when its session is created in the background`() =
+        runTest {
+            addBasicNote()
+            val fragment = CustomStudyDialog().apply { arguments = argumentsDisplayingSubscreen(ContextMenuOption.STUDY_PREVIEW) }
+            createHostActivity().use { controller ->
+                val activity = controller.get()
+                activity.showDialogFragment(fragment)
+                advanceRobolectricLooperUntil { fragment.dialog?.findViewById<View>(R.id.progress_bar)?.isVisible != true }
+                shadowOf(Looper.getMainLooper()).idleFor(300, TimeUnit.MILLISECONDS)
+
+                val collection = col
+                // Exercise the production queue's suspension instead of Robolectric's synchronous lock,
+                // so the session is still being created when the activity stops.
+                val previousIoDispatcher = ioDispatcher
+                ioDispatcher = StandardTestDispatcher(testScheduler)
+                val collectionScheduler = TestCoroutineScheduler()
+                val previousDispatcher =
+                    CollectionManager.setTestDispatcher(StandardTestDispatcher(collectionScheduler), useReentrantLock = false)
+                try {
+                    fragment.submitSubscreenData()
+                    runCurrent()
+                    shadowOf(Looper.getMainLooper()).idle()
+                    assertFalse(collection.decks.current().isFiltered, "the session is still being created")
+
+                    controller.pause().saveInstanceState(Bundle()).stop()
+
+                    repeat(5) {
+                        collectionScheduler.advanceUntilIdle()
+                        runCurrent()
+                        shadowOf(Looper.getMainLooper()).idle()
+                    }
+                    assertTrue(collection.decks.current().isFiltered, "the session was created in the background")
+
+                    controller.start().resume().visible()
+                    repeat(5) {
+                        collectionScheduler.advanceUntilIdle()
+                        runCurrent()
+                        shadowOf(Looper.getMainLooper()).idle()
+                    }
+                    activity.supportFragmentManager.executePendingTransactions()
+                } finally {
+                    CollectionManager.setTestDispatcher(previousDispatcher)
+                    ioDispatcher = previousIoDispatcher
+                }
+
+                assertFalse(fragment.dialog?.isShowing == true, "the dialog should close once its session exists")
+            }
+        }
+
     @Test
     fun `hidden empty Default explains why custom study is unavailable and preserves redo`() {
         val other = addDeck("Other")
