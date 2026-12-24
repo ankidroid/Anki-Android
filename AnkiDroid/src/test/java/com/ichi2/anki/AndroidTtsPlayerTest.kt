@@ -262,6 +262,42 @@ class AndroidTtsPlayerTest {
         assertThat(player.voiceForTag(frenchTag("$ENGINE_A-a~3Ab")), equalTo(TtsVoiceMatch(owner, rank = 0)))
     }
 
+    /**
+     * Previewing a voice from the list must speak that voice. The preview used to build a tag
+     * from the voice's name and resolve it again, so once two voices of one engine could share
+     * a name, tapping the row for `a:b` previewed `a~3Ab` instead -- the owner-first rule makes
+     * that deterministic rather than dependent on list order.
+     */
+    @Test
+    fun `previewing a voice speaks that voice even when another answers to its name`() =
+        runBlocking {
+            val sanitized = frenchVoice("a:b")
+            val owner = frenchVoice("a~3Ab")
+            val tts = fakeTts()
+            // the owner is listed first, as an installed voice would be
+            val player = AndroidTtsPlayer(listOf(owner, sanitized)) { tts }
+            player.init(this)
+
+            try {
+                val result = withTimeout(PLAYBACK_TIMEOUT) { player.play("bonjour", sanitized) }
+
+                assertThat(result.success, equalTo(true))
+                // fails without the direct route: tts.voice is set to owner.voice
+                verify(exactly = 1) { tts.voice = sanitized.voice }
+                verify(exactly = 0) { tts.voice = owner.voice }
+            } finally {
+                player.close()
+            }
+        }
+
+    @Test
+    fun `an unrelated name still falls back to the language`() {
+        val voice = frenchVoice("a_b")
+        val player = AndroidTtsPlayer(listOf(voice))
+
+        assertThat(player.voiceForTag(frenchTag("$ENGINE_A-unrelated")), equalTo(TtsVoiceMatch(voice, rank = -100)))
+    }
+
     @Test
     fun `voice preview selects an unavailable voice so the engine can download it`() =
         runBlocking {

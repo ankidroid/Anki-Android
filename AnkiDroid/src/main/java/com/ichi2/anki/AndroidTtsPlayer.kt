@@ -139,7 +139,13 @@ class AndroidTtsPlayer(
         }
     }
 
-    private suspend fun play(
+    /**
+     * Speaks [tag]'s text with [voice] itself, skipping the name lookup [play] performs.
+     *
+     * Used to preview a voice the user picked from a list: resolving its name again could find
+     * another voice of the same engine which answers to the same name (issue 23809).
+     */
+    suspend fun play(
         tag: TTSTag,
         voice: AndroidTtsVoice,
     ): TtsCompletionStatus {

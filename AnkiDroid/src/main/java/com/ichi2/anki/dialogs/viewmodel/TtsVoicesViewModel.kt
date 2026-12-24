@@ -235,8 +235,18 @@ class TtsVoicesViewModel : ViewModel() {
     }
 }
 
+/**
+ * Speaks [textToSpeak] with [voice], which the user picked from a list.
+ *
+ * [voice] is played directly where possible, rather than being looked up again by name: a name
+ * made safe for a template can be shared with another voice of the same engine, and previewing
+ * that one instead would contradict the row the user tapped (issue 23809).
+ */
 suspend fun TtsPlayer.play(
     textToSpeak: String,
     voice: TtsVoice,
     speed: Float = 1.0f,
-): TtsPlayer.TtsCompletionStatus = this.play(TTSTag(textToSpeak, voice.lang, listOf(voice.name), speed, listOf()))
+): TtsPlayer.TtsCompletionStatus {
+    val tag = TTSTag(textToSpeak, voice.lang, listOf(voice.name), speed, listOf())
+    return if (this is AndroidTtsPlayer && voice is AndroidTtsVoice) this.play(tag, voice) else this.play(tag)
+}
