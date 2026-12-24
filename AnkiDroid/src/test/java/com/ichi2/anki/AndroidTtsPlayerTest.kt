@@ -147,6 +147,121 @@ class AndroidTtsPlayerTest {
         assertThat(player.voiceForTag(frenchTag()), nullValue())
     }
 
+    /**
+     * Issue 23809: an engine may use ':' in a voice name, which is the field separator in
+     * `{{tts LANG voices=NAME:Field}}`, so the name we expose must not contain one.
+     */
+    @Test
+    fun `a voice name is safe to paste into a template`() {
+        val voice = frenchVoice("kokoro-direct-v1_0:jm_kumo")
+
+        assertThat(voice.name, equalTo("$ENGINE_A-kokoro-direct-v1_0~3Ajm_kumo"))
+        assertThat(voice.toString(), equalTo("{{tts fr_FR voices=$ENGINE_A-kokoro-direct-v1_0~3Ajm_kumo}}"))
+    }
+
+    /**
+     * Each of these was checked by rendering `{{tts de_DE voices=<name>:Front}}` through the
+     * backend: ':' and whitespace stop a tts tag being produced at all, '"' makes the
+     * `[anki:tts]` markup render literally, a doubled '}' makes the template report a problem,
+     * and ',' splits the name so the voice is never found. ']' is the worst of them: the tag
+     * still parses, so the card shows a play button which speaks the remainder of the name as
+     * part of the text, in whichever voice the language falls back to.
+     *
+     * '}' is the exception: a single one away from the end renders correctly, and only a
+     * doubled '}' ends the tag. It is replaced anyway, so that the result does not depend on
+     * where in the name it appears.
+     */
+    @Test
+    fun `a voice name replaces the other characters a template reads as structure`() {
+        assertThat(frenchVoice("a,b").name, equalTo("$ENGINE_A-a~2Cb"))
+        assertThat(frenchVoice("a b").name, equalTo("$ENGINE_A-a~20b"))
+        assertThat(frenchVoice("a\tb").name, equalTo("$ENGINE_A-a~09b"))
+        assertThat(frenchVoice("a]b").name, equalTo("$ENGINE_A-a~5Db"))
+        assertThat(frenchVoice("a\"b").name, equalTo("$ENGINE_A-a~22b"))
+        assertThat(frenchVoice("a}b").name, equalTo("$ENGINE_A-a~7Db"))
+    }
+
+    /**
+     * '{' cannot end a tag, and rendering a voice named with it produces the correct tts tag,
+     * so it is deliberately kept rather than replaced: the name stays closer to the one the
+     * engine reports.
+     */
+    @Test
+    fun `a voice name keeps a character which parses correctly`() {
+        assertThat(frenchVoice("a{b").name, equalTo("$ENGINE_A-a{b"))
+    }
+
+    /**
+     * Sanitising ':' while leaving ']' alone turned a visible failure into a silent one: the
+     * name `a:b]c` produced no tts tag before, but once ':' became '_' the tag parsed as
+     * `voices=[engine-a_b]` with the leftover `c]` spoken as part of the card's text. Every
+     * character which ends a tag has to be replaced together with ':', not after it.
+     */
+    @Test
+    fun `a voice name mixing a sanitized and an unsanitized character is still safe`() {
+        assertThat(frenchVoice("a:b]c").name, equalTo("$ENGINE_A-a~3Ab~5Dc"))
+    }
+
+    /** Templates written before the names were made safe keep working. See issue 23809. */
+    @Test
+    fun `a requested voice matches the name an engine reports as well as the safe one`() {
+        val voice = frenchVoice("kokoro-direct-v1_0:jm_kumo")
+        val player = AndroidTtsPlayer(listOf(voice, frenchVoice("other")))
+
+        assertThat(player.voiceForTag(frenchTag(voice.name)), equalTo(TtsVoiceMatch(voice, rank = 0)))
+        assertThat(
+            player.voiceForTag(frenchTag("$ENGINE_A-kokoro-direct-v1_0:jm_kumo")),
+            equalTo(TtsVoiceMatch(voice, rank = 0)),
+        )
+    }
+
+    /**
+     * Encoding an unsafe character can still give two voices of one engine the same exposed name,
+     * when one engine reports a name which already reads as another's encoded form: `a:b` is
+     * exposed as `engine-a~3Ab`, which is also the name of a voice the engine really calls
+     * `a~3Ab`. A template naming `engine-a~3Ab` was written for the latter, so it has to keep
+     * selecting it however the engine happens to order its voices.
+     *
+     * Both orders are checked because the bug this guards against was invisible in one of them:
+     * `voiceForTag` returned the first voice that accepted the name, so the test only passed
+     * while the voice that owns the name happened to come first.
+     */
+    @Test
+    fun `an ambiguous name selects the voice which owns it, whatever the order`() {
+        for (order in listOf(true, false)) {
+            val owner = frenchVoice("a~3Ab")
+            val sanitized = frenchVoice("a:b")
+            val voices = if (order) listOf(owner, sanitized) else listOf(sanitized, owner)
+            val player = AndroidTtsPlayer(voices)
+
+            assertThat(
+                "the voice named a~3Ab is selected (owner first: $order)",
+                player.voiceForTag(frenchTag("$ENGINE_A-a~3Ab")),
+                equalTo(TtsVoiceMatch(owner, rank = 0)),
+            )
+            // the other voice stays reachable by the name its engine reports
+            assertThat(
+                "the voice named a:b is still reachable (owner first: $order)",
+                player.voiceForTag(frenchTag("$ENGINE_A-a:b")),
+                equalTo(TtsVoiceMatch(sanitized, rank = 0)),
+            )
+        }
+    }
+
+    /**
+     * An installed voice is listed before an uninstalled one, so without the owner-first rule an
+     * installed `a:b` would shadow an uninstalled `a~3Ab` precisely when selecting it by name
+     * matters most: naming an uninstalled voice is what asks the engine to download it.
+     */
+    @Test
+    fun `an installed voice does not shadow the uninstalled voice which owns the name`() {
+        val owner = frenchVoice("a~3Ab", installed = false)
+        val sanitized = frenchVoice("a:b")
+        val player = AndroidTtsPlayer(listOf(sanitized, owner))
+
+        assertThat(player.voiceForTag(frenchTag("$ENGINE_A-a~3Ab")), equalTo(TtsVoiceMatch(owner, rank = 0)))
+    }
+
     @Test
     fun `voice preview selects an unavailable voice so the engine can download it`() =
         runBlocking {
@@ -261,6 +376,70 @@ class AndroidTtsPlayerTest {
         assertThat("second playback fails", second.success, equalTo(false))
         // the failed engine is cached and not initialised a second time
         assertThat(factoryCalls.count { it == ENGINE_FAILING }, equalTo(1))
+    }
+
+    /**
+     * Issue 23809: the name the voices dialog shows for a voice must identify that voice, so the
+     * `{{tts}}` snippet its copy button produces plays the row it was copied from.
+     *
+     * Making a name template-safe replaces several characters with '_', which is not injective:
+     * an engine reporting both "a:b" and "a,b" gets two voices exposed as "<engine>-a_b". The
+     * copy button then yields byte-identical snippets for two different rows, so one of them is
+     * guaranteed to play the wrong voice.
+     *
+     * The same lost uniqueness also breaks TtsVoicesDialogFragment's private TtsVoiceDiffCallback,
+     * whose areItemsTheSame() compares exactly this name; that callback is private, so it is not
+     * separately covered here.
+     */
+    @Test
+    fun `two voices of one engine are not exposed under a single name`() {
+        // raw names which differ only in a character that template-safety maps to '_'
+        val colon = frenchVoice("a:b")
+        val comma = frenchVoice("a,b")
+
+        // the exposed name is what the dialog shows and what voiceForTag matches on
+        assertThat("distinct voices need distinct names", colon.name, not(equalTo(comma.name)))
+        // TtsVoice.toString() is the snippet TtsVoicesViewModel.copyToClipboard puts on the clipboard
+        assertThat("distinct voices need distinct snippets", colon.toString(), not(equalTo(comma.toString())))
+    }
+
+    /**
+     * Issue 23809: a voice must be reachable from a template by the name AnkiDroid shows for it.
+     *
+     * When two voices collide on their exposed name and neither owns that spelling as its
+     * engine-reported name, the canonical-first phase of voiceForTag cannot separate them and
+     * list order alone decides the winner. The loser is then unreachable from ANY template: its
+     * exposed name resolves to its sibling, and its engine-reported name "<engine>-a,b" is split
+     * on ',' by the backend before matching, so the canonical phase can never see it either.
+     */
+    @Test
+    fun `each voice is reachable by the name shown for it, whatever the order`() {
+        val colon = frenchVoice("a:b")
+        val comma = frenchVoice("a,b")
+
+        // list order must not decide which voice a template gets
+        for (voices in listOf(listOf(colon, comma), listOf(comma, colon))) {
+            val player = AndroidTtsPlayer(voices)
+            for (voice in voices) {
+                assertThat(
+                    "the name shown for '${voice.voice.name}' must select it",
+                    player.voiceForTag(frenchTag(voice.name)),
+                    equalTo(TtsVoiceMatch(voice, rank = 0)),
+                )
+            }
+        }
+    }
+
+    /**
+     * The character which introduces an escape has to be escaped itself, or a name already
+     * holding it could be exposed as the encoding of a different name: without this, `a:b` and
+     * `a~3Ab` would both be exposed as `engine-a~3Ab`, which is the collision the encoding
+     * exists to prevent.
+     */
+    @Test
+    fun `a voice name escapes the character which introduces an escape`() {
+        assertThat(frenchVoice("a~b").name, equalTo("$ENGINE_A-a~~b"))
+        assertThat(frenchVoice("a~3Ab").name, not(equalTo(frenchVoice("a:b").name)))
     }
 
     private fun frenchVoice(
