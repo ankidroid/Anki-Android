@@ -151,6 +151,12 @@ class ScheduleRemindersFragment :
     }
 
     /**
+     * The deck whose name the toolbar shows: `null` until the name has loaded, or for [ReviewReminderScope.Global].
+     */
+    var shownDeckId: DeckId? = null
+        private set
+
+    /**
      * The [FragmentHost] of this fragment, which determines how certain UI elements are displayed.
      * If no arguments have been passed to this fragment, defaults to [FragmentHost.SETTINGS]. This default is a used
      * code path, as opening this fragment from the Settings screen is accomplished via a preference_headers android:fragment field
@@ -397,12 +403,14 @@ class ScheduleRemindersFragment :
 
     private fun retrieveSubtitle(setSubtitle: (String?) -> Unit) {
         launchCatchingViewTask {
+            val scope = scheduleRemindersScope
             val subtitle =
-                when (val scope = scheduleRemindersScope) {
+                when (scope) {
                     is ReviewReminderScope.Global -> null
                     is ReviewReminderScope.DeckSpecific -> scope.getDeckName()
                 }
             setSubtitle(subtitle)
+            shownDeckId = (scope as? ReviewReminderScope.DeckSpecific)?.did
         }
     }
 
