@@ -29,6 +29,17 @@ class AutomaticAnswerSettingsTest : JvmTest() {
         assertThat(createInstance().millisecondsToShowQuestionFor, equalTo(1500))
     }
 
+    @Test
+    fun `question and answer durations keep to their own setting`() {
+        // the durations differ: equal values would pass even if the two were swapped
+        setShowDurations(questionSeconds = 3.0, answerSeconds = 7.0)
+
+        val settings = AutomaticAnswerSettings.queryOptions(col, col.decks.selected())
+
+        assertThat("question", settings.millisecondsToShowQuestionFor, equalTo(3000))
+        assertThat("answer", settings.millisecondsToShowAnswerFor, equalTo(7000))
+    }
+
     private fun resetPrefs() {
         val conf =
             col.decks.configDictForDeckId(col.decks.selected()).apply {
@@ -51,6 +62,19 @@ class AutomaticAnswerSettingsTest : JvmTest() {
         val conf =
             col.decks.configDictForDeckId(col.decks.selected()).apply {
                 secondsToShowQuestion = value
+            }
+        col.decks.save(conf)
+    }
+
+    @Suppress("SameParameterValue")
+    private fun setShowDurations(
+        questionSeconds: Double,
+        answerSeconds: Double,
+    ) {
+        val conf =
+            col.decks.configDictForDeckId(col.decks.selected()).apply {
+                secondsToShowQuestion = questionSeconds
+                secondsToShowAnswer = answerSeconds
             }
         col.decks.save(conf)
     }
