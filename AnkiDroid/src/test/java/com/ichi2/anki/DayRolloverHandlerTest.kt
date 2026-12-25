@@ -13,6 +13,7 @@ import io.mockk.mockkObject
 import io.mockk.runs
 import io.mockk.unmockkAll
 import io.mockk.verify
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
@@ -38,6 +39,7 @@ class DayRolloverHandlerTest : JvmTest() {
             every { DayRolloverAlarm.scheduleNext(any()) } answers {
                 // Let the second event check the same cutoff before the first event finishes.
                 runCurrent()
+                Job()
             }
 
             repeat(2) { launch { DayRolloverHandler.handleTimeChange() } }
