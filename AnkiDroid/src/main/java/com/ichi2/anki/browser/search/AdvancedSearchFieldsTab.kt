@@ -7,7 +7,6 @@ import anki.search.SearchNodeKt.field
 import anki.search.copy
 import anki.search.searchNode
 import com.ichi2.anki.CollectionManager.withCol
-import com.ichi2.anki.common.annotations.NeedsTest
 import com.ichi2.anki.libanki.Collection
 import com.ichi2.anki.libanki.Field
 import com.ichi2.anki.model.ResultType
@@ -20,7 +19,6 @@ import com.ichi2.anki.utils.ext.buildSearchString
  *
  * @see AdvancedSearchFragment.OptionType.SelectField
  */
-@NeedsTest("'Add Reverse' with '*text*' - asterisks are inside brackets")
 object AdvancedSearchFieldsTab {
     /**
      * Examples of advanced syntax which can be used to search for/inside a field
