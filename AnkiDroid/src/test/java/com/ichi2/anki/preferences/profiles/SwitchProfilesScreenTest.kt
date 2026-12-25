@@ -3,8 +3,13 @@
 
 package com.ichi2.anki.preferences.profiles
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -28,6 +33,9 @@ class SwitchProfilesScreenTest : RobolectricTest() {
 
     private val default = ProfileItem(id = ProfileId.DEFAULT, name = "Default")
 
+    /** The list shown by [setScreen]; a test can change it while the screen is shown. */
+    private var shownProfiles by mutableStateOf(emptyList<ProfileItem>())
+
     @Test
     fun `a profile can be renamed to a different case of its own name`() {
         val work = ProfileItem(id = ProfileId("p_work"), name = "work")
@@ -38,6 +46,29 @@ class SwitchProfilesScreenTest : RobolectricTest() {
         composeRule.onNodeWithText(targetContext.getString(CommonString.rename)).performClick()
 
         assertEquals("Work", renamedTo?.value)
+    }
+
+    @Test
+    fun `a rename refused because another screen took the name shows it as taken`() {
+        val personal = ProfileItem(id = ProfileId("p_personal"), name = "Personal")
+        val archive = ProfileItem(id = ProfileId("p_work"), name = "Archive")
+        var confirmed = 0
+        // The view model refuses the name, keeps the dialog open and reloads the list
+        setScreen(
+            profiles = listOf(default, personal),
+            profileBeingRenamed = personal,
+            onRenameProfileConfirm = {
+                confirmed++
+                shownProfiles = listOf(archive, default, personal)
+            },
+        )
+
+        composeRule.onNode(hasSetTextAction()).performTextReplacement("Archive")
+        composeRule.onNodeWithText(targetContext.getString(CommonString.rename)).performClick()
+
+        assertEquals(1, confirmed)
+        composeRule.onNodeWithText(targetContext.getString(CommonString.error_name_exists)).assertIsDisplayed()
+        composeRule.onNode(hasSetTextAction()).assert(hasText("Archive"))
     }
 
     @Test
@@ -103,10 +134,11 @@ class SwitchProfilesScreenTest : RobolectricTest() {
         onSwitchProfileConfirm: () -> Unit = {},
         onSwitchFailedDismiss: () -> Unit = {},
     ) {
+        shownProfiles = profiles
         composeRule.setContent {
             AnkiDroidTheme {
                 SwitchProfilesScreen(
-                    profiles = profiles,
+                    profiles = shownProfiles,
                     isAddProfileDialogVisible = false,
                     profileBeingRenamed = profileBeingRenamed,
                     profileToSwitchTo = profileToSwitchTo,
