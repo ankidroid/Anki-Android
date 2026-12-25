@@ -19,9 +19,12 @@ fi
 
 . tools/check-keystore.sh
 
-# Inherit from release.sh when invoked via it; otherwise compute our own so
-# every APK in this run shares one BUILD_TIME.
-BUILD_TIME_MS="${BUILD_TIME_MS:-$(date +%s000)}"
+# release.sh supplies the tagged build time. A standalone rebuild can use
+# SOURCE_DATE_EPOCH or the committer time of the checked-out revision.
+if [[ -z "${BUILD_TIME_MS:-}" ]]; then
+    release_epoch=${SOURCE_DATE_EPOCH:-$(git show -s --format=%ct HEAD)} || exit 1
+    BUILD_TIME_MS="${release_epoch}000"
+fi
 export BUILD_TIME_MS
 
 # Get on to the tag requested
