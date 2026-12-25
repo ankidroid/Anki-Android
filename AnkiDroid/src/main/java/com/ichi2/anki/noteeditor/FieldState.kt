@@ -104,6 +104,26 @@ class FieldState private constructor(
         }
     }
 
+    /**
+     * Writes [value] into the field at [fieldIndex] if a smaller note type currently hides it.
+     *
+     * @param replace whether [value] replaces the field's content instead of being appended
+     * @return whether [fieldIndex] is a hidden field
+     */
+    fun insertIntoHiddenField(
+        fieldIndex: Int,
+        value: String,
+        replace: Boolean,
+    ): Boolean {
+        val hiddenIndex = fieldIndex - editor.currentFieldStrings.size
+        if (hiddenIndex !in hiddenFieldValues.indices) return false
+        hiddenFieldValues =
+            hiddenFieldValues.toMutableList().apply {
+                this[hiddenIndex] = if (replace) value else this[hiddenIndex] + value
+            }
+        return true
+    }
+
     fun clearHiddenFields() {
         hiddenFieldValues = emptyList()
     }
