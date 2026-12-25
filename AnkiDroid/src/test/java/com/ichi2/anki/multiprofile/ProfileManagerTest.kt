@@ -490,7 +490,7 @@ class ProfileManagerTest {
     }
 
     @Test
-    fun `a profile whose public folder needs storage access first is not switched to`() {
+    fun `a profile that needs storage access first is still switched to`() {
         val manager = ProfileManager.create(context)
         val work = manager.createNewProfile(ProfileName.fromTrustedSource("Work"))
         ShadowEnvironment.setIsExternalStorageLegacy(true)
@@ -500,8 +500,8 @@ class ProfileManagerTest {
 
         val switched = with(ProfileManager.ProfileSwitchContext) { manager.switchActiveProfile(work) }
 
-        assertFalse(switched)
-        assertEquals(ProfileId.DEFAULT.value, prefs.getString(PREF_LAST_ACTIVE_PROFILE_ID, null))
+        assertTrue(switched)
+        assertEquals(work.value, prefs.getString(PREF_LAST_ACTIVE_PROFILE_ID, null))
     }
 
     @Test
