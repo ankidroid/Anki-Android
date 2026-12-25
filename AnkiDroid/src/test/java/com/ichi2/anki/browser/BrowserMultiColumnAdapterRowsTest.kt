@@ -2,15 +2,22 @@
 
 package com.ichi2.anki.browser
 
+import android.graphics.Paint
 import android.view.ContextThemeWrapper
 import android.view.View.MeasureSpec
+import android.widget.CheckBox
 import android.widget.FrameLayout
+import androidx.core.view.isVisible
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.ichi2.anki.R
 import com.ichi2.anki.RobolectricTest
+import com.ichi2.anki.common.utils.dp
 import org.hamcrest.MatcherAssert.assertThat
+import org.hamcrest.Matchers.empty
 import org.hamcrest.Matchers.equalTo
+import org.hamcrest.Matchers.not
 import org.junit.Test
 import org.junit.runner.RunWith
 import com.ichi2.anki.common.android.R as CommonR
@@ -56,6 +63,41 @@ class BrowserMultiColumnAdapterRowsTest : RobolectricTest() {
             assertThat(notifiedCounts, equalTo(listOf(0, 2)))
             adapter.onBindViewHolder(holder, 0)
             assertThat(holder.id, equalTo(originalRows[1]))
+        }
+
+    @Test
+    fun `deleted note row displays error text instead of empty columns - Issue 23786`() =
+        runCardBrowserViewModelTest(notes = 1) {
+            val adapter = createAdapterWithSearchResults()
+            val rowId = cards.single()
+            selectRowAtPosition(0)
+
+            val noteId = col.getCard(rowId.cardOrNoteId).nid
+            col.removeNotes(noteIds = listOf(noteId))
+
+            val holder = adapter.onCreateViewHolder(FrameLayout(browserContext), 0)
+            adapter.onBindViewHolder(holder, 0)
+
+            assertThat("deleted row keeps its adapter position", adapter.itemCount, equalTo(1))
+            assertThat(holder.id, equalTo(rowId))
+            assertThat("error row creates column views", holder.columnViews, not(empty()))
+            val edgePadding = 8.dp.toPx(browserContext)
+            val innerPadding = 4.dp.toPx(browserContext)
+            holder.columnViews.forEachIndexed { index, column ->
+                assertThat(column.isVisible, equalTo(true))
+                assertThat(column.text.toString(), equalTo("(deleted)"))
+                assertThat(
+                    "deleted row text has strikethrough",
+                    column.paintFlags and Paint.STRIKE_THRU_TEXT_FLAG,
+                    equalTo(Paint.STRIKE_THRU_TEXT_FLAG),
+                )
+                val expectedStartPadding = if (index == 0) edgePadding else innerPadding
+                val expectedEndPadding = if (index == holder.columnViews.lastIndex) edgePadding else innerPadding
+                assertThat(column.paddingStart, equalTo(expectedStartPadding))
+                assertThat(column.paddingEnd, equalTo(expectedEndPadding))
+            }
+            val checkBox = holder.itemView.findViewById<CheckBox>(R.id.row_selected_check_box)
+            assertThat("deleted row is not selected", checkBox.isChecked, equalTo(false))
         }
 
     private suspend fun CardBrowserViewModel.createAdapterWithSearchResults(): BrowserMultiColumnAdapter {
