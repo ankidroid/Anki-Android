@@ -47,6 +47,17 @@ class CardTemplateEditorScreenshotTest : ScreenshotTest() {
         }
 
     @Test
+    fun search() =
+        withCardTemplateEditor(col.notetypes.basicAndReversed) {
+            advanceRobolectricLooper()
+            searchItem.expandActionView()
+            advanceRobolectricLooper()
+            searchBar.queryField.setText("front")
+            advanceRobolectricLooper()
+            captureScreen("search")
+        }
+
+    @Test
     fun reposition() =
         withCardTemplateEditor(col.notetypes.basicAndReversed) {
             openOptionsMenu()
