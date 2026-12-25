@@ -225,12 +225,12 @@
     <string name="ankidroid_init_failed_storage">AnkiDroid не может получить доступ к хранилищу из-за ошибки Android.\n\n%s</string>
     <!-- A Menu item to change the Font Size (currently in the Note Editor) -->
     <string name="menu_font_size" maxLength="28">Размер шрифта</string>
-    <string name="note_editor_toolbar_layout" maxLength="28">Toolbar layout</string>
-    <string comment="The toolbar is scrollable horizontally" name="note_editor_toolbar_scroll">Scroll</string>
-    <string comment="The toolbar is stacked vertically if it overflows" name="note_editor_toolbar_stack">Stack</string>
-    <string comment="The toolbar is not shown" name="note_editor_toolbar_hidden">Hidden</string>
-    <string name="note_editor_show_previewer" comment="Checkable item stating whether the note editor preview sidebar should be shown" maxLength="28">Show preview</string>
-    <string name="note_editor_hide_previewer" comment="Checkable item stating whether the note editor preview sidebar should be hidden" maxLength="28">Hide preview</string>
+    <string name="note_editor_toolbar_layout" maxLength="28">Панель инструментов</string>
+    <string comment="The toolbar is scrollable horizontally" name="note_editor_toolbar_scroll">Листать</string>
+    <string comment="The toolbar is stacked vertically if it overflows" name="note_editor_toolbar_stack">Слои</string>
+    <string comment="The toolbar is not shown" name="note_editor_toolbar_hidden">Скрыто</string>
+    <string name="note_editor_show_previewer" comment="Checkable item stating whether the note editor preview sidebar should be shown" maxLength="28">Предпросмотр</string>
+    <string name="note_editor_hide_previewer" comment="Checkable item stating whether the note editor preview sidebar should be hidden" maxLength="28">Скрыть</string>
     <string name="format_insert_bold">Жирный</string>
     <string name="format_insert_italic">Курсив</string>
     <string name="format_insert_underline">Подчёркнутый</string>
@@ -245,8 +245,8 @@
     <string name="edit_toolbar_item">Редактировать элемент панели</string>
     <string name="toolbar_item_explain_edit_or_remove">Введите HTML, который будет вставлен до и после выделенного текста.\n\nНажмите и удерживайте элемент панели инструментов, чтобы изменить или удалить его.</string>
     <string name="remove_toolbar_item">Удалить элемент панели инструментов?</string>
-    <string name="note_editor_toolbar_icon_requirement_error">Button text is required</string>
-    <string name="before_after_text_requirement_error">At least one HTML field is required</string>
+    <string name="note_editor_toolbar_icon_requirement_error">Axmoqsan</string>
+    <string name="before_after_text_requirement_error">Требуется как минимум заполнить одно поле значением</string>
     <string name="note_editor_image_too_large">Изображение слишком большое. Вставьте изображение вручную</string>
     <string name="note_editor_video_too_large">Видео слишком большое. Вставьте видео вручную</string>
     <string name="note_editor_audio_too_large">Аудио слишком большое. Вставьте аудио вручную</string>
@@ -260,8 +260,8 @@
     <string name="dialog_hint_url">URL</string>
     <string name="dialog_hint_certificate">Сертификат</string>
     <!-- IncrementNumberRangePreference -->
-    <string name="increase_value" comment="Accessibility description for a button that increases a numeric value by 1">Increase value</string>
-    <string name="decrease_value" comment="Accessibility description for a button that decreases a numeric value by 1">Decrease value</string>
+    <string name="increase_value" comment="Accessibility description for a button that increases a numeric value by 1">Увеличить значение</string>
+    <string name="decrease_value" comment="Accessibility description for a button that decreases a numeric value by 1">Уменьшить значение</string>
     <string name="invalid_value" comment="Error message in IncrementerNumberRangePreference when input is not a valid number">Недопустимое значение</string>
     <string name="maximum_value_is" comment="Error message in IncrementerNumberRangePreference. %d is the maximum allowed value">Максимальное значение — %d</string>
     <string name="minimum_value_is" comment="Error message in IncrementerNumberRangePreference. %d is the minimum allowed value">Минимальное значение — %d</string>
@@ -346,7 +346,7 @@
     <string name="tts_voices_chip_filter_to_internet" comment="     Filters a list of text to speech voices, to enable/disable voices which require the internet to     function.     This is on a chip control, so keep the text short, ideally one word">Интернет</string>
     <string name="tts_voices_chip_filter_to_installable_audio" comment="     Displays a list of Text to Speech voices which should be downloaded/installed before use     This is on a chip control, so keep the text short, ideally one word">Загрузить</string>
     <string name="tts_voices_failed_opening_tts_system_settings" comment="error message if opening the system text to speech settings fails">Не удалось открыть настройки синтеза речи</string>
-    <string name="shared_decks_ankiweb_login_limit">Shared decks are hosted on AnkiWeb, a free service separate from AnkiDroid. AnkiWeb asks you to log in to continue.</string>
+    <string name="shared_decks_ankiweb_login_limit">Общедоступные колоды размещаются на AnkiWeb, бесплатном сервисе, отдельном от AnkiDroid. AnkiWeb  запрашивает вход для продолжения</string>
     <string name="deck_description_field_hint">Описание</string>
     <string name="deck_description_saved">Описание обновлено</string>
     <string name="format_deck_description_as_markdown">Форматировать в Markdown</string>
@@ -363,8 +363,8 @@
     <string name="previewer_back" comment="Name of the back button in the previewer" maxLength="28">Назад</string>
     <string name="start_recording">Записать</string>
     <string name="stop_recording">Стоп</string>
-    <string name="pause_recording" comment="Description of a button which pauses an audio recording">Pause</string>
-    <string name="resume_recording" comment="Description of a button which continues a paused audio recording">Resume</string>
+    <string name="pause_recording" comment="Description of a button which pauses an audio recording">Пауза</string>
+    <string name="resume_recording" comment="Description of a button which continues a paused audio recording">Davom etmoq</string>
     <string name="play_recording">Играть</string>
     <string name="next_recording" comment="Description of a button to go to the next recording">След.</string>
     <!--  AlertDialog in the deleteCardTemplate  -->
@@ -399,7 +399,7 @@
     <string name="edit_profile" comment="Content description of the button that edits a profile in the profile list">Редактировать профиль</string>
     <string name="delete_profile" comment="Content description of the button that deletes a profile in the profile list">Удалить профиль</string>
     <!-- Profile that could not be opened -->
-    <string name="profile_load_failed_title" comment="Title of the dialog shown when the selected profile could not be opened at startup. %1$s is the name of that profile">Couldn’t open profile “%1$s”</string>
-    <string name="profile_load_failed_message" comment="Message of the dialog shown when the selected profile could not be opened at startup. %1$s is the name of the profile that was opened instead, %2$s is the name of the profile that could not be opened">Opened the “%1$s” profile instead. “%2$s” will be tried again next time.</string>
-    <string name="profile_load_failed_use_default" comment="Button in the dialog shown when the selected profile could not be opened. It makes AnkiDroid open the other profile from the next start. %1$s is the name of that other profile">Use “%1$s”</string>
+    <string name="profile_load_failed_title" comment="Title of the dialog shown when the selected profile could not be opened at startup. %1$s is the name of that profile">Oneniki </string>
+    <string name="profile_load_failed_message" comment="Message of the dialog shown when the selected profile could not be opened at startup. %1$s is the name of the profile that was opened instead, %2$s is the name of the profile that could not be opened">Salom</string>
+    <string name="profile_load_failed_use_default" comment="Button in the dialog shown when the selected profile could not be opened. It makes AnkiDroid open the other profile from the next start. %1$s is the name of that other profile">Nima deysan</string>
 </resources>

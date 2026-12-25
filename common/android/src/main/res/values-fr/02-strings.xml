@@ -219,12 +219,12 @@
     <string name="ankidroid_init_failed_storage">AnkiDroid ne peut pas accéder au stockage en raison d\'une erreur Android.\n\n%s</string>
     <!-- A Menu item to change the Font Size (currently in the Note Editor) -->
     <string name="menu_font_size" maxLength="28">Taille de la police</string>
-    <string name="note_editor_toolbar_layout" maxLength="28">Toolbar layout</string>
-    <string comment="The toolbar is scrollable horizontally" name="note_editor_toolbar_scroll">Scroll</string>
-    <string comment="The toolbar is stacked vertically if it overflows" name="note_editor_toolbar_stack">Stack</string>
-    <string comment="The toolbar is not shown" name="note_editor_toolbar_hidden">Hidden</string>
-    <string name="note_editor_show_previewer" comment="Checkable item stating whether the note editor preview sidebar should be shown" maxLength="28">Show preview</string>
-    <string name="note_editor_hide_previewer" comment="Checkable item stating whether the note editor preview sidebar should be hidden" maxLength="28">Hide preview</string>
+    <string name="note_editor_toolbar_layout" maxLength="28">Disposition de la barre d’outils</string>
+    <string comment="The toolbar is scrollable horizontally" name="note_editor_toolbar_scroll">Défiler</string>
+    <string comment="The toolbar is stacked vertically if it overflows" name="note_editor_toolbar_stack">Empiler</string>
+    <string comment="The toolbar is not shown" name="note_editor_toolbar_hidden">Masqué</string>
+    <string name="note_editor_show_previewer" comment="Checkable item stating whether the note editor preview sidebar should be shown" maxLength="28">Afficher l’aperçu</string>
+    <string name="note_editor_hide_previewer" comment="Checkable item stating whether the note editor preview sidebar should be hidden" maxLength="28">Masquer l’aperçu</string>
     <string name="format_insert_bold">Formater en gras</string>
     <string name="format_insert_italic">Formater en italique</string>
     <string name="format_insert_underline">Souligner</string>
@@ -239,9 +239,9 @@
     <string name="edit_toolbar_item">Modifier un élément de la barre d’outils</string>
     <string name="toolbar_item_explain_edit_or_remove">Entrez le code HTML à insérer avant et après le texte sélectionné\n\nAppuyez longuement sur un élément de la barre d\'outils pour le modifier ou le supprimer</string>
     <string name="remove_toolbar_item">Supprimer l\'élément de la barre d\'outils ?</string>
-    <string name="note_editor_toolbar_icon_requirement_error">Button text is required</string>
-    <string name="before_after_text_requirement_error">At least one HTML field is required</string>
-    <string name="note_editor_image_too_large">L’image est trop grande, veuillez insérer l’image manuellement</string>
+    <string name="note_editor_toolbar_icon_requirement_error">Le texte du bouton est obligatoire</string>
+    <string name="before_after_text_requirement_error">Il faut au moins un champ HTML.</string>
+    <string name="note_editor_image_too_large">L’image est trop volumineuse, insérez l’image manuellement.</string>
     <string name="note_editor_video_too_large">Le fichier vidéo est trop volumineux, insérez la vidéo manuellement.</string>
     <string name="note_editor_audio_too_large">Le fichier audio est trop volumineux, insérez l’audio manuellement.</string>
     <string name="ankidroid_cannot_open_after_backup_try_again" comment="After an Android backup is restored, AnkiDroid opens and shows this message.         Opening AnkiDroid again will work correctly">Une sauvegarde d\'Android est en cours. Veuillez réessayer</string>
@@ -254,8 +254,8 @@
     <string name="dialog_hint_url">URL</string>
     <string name="dialog_hint_certificate">Certificat</string>
     <!-- IncrementNumberRangePreference -->
-    <string name="increase_value" comment="Accessibility description for a button that increases a numeric value by 1">Increase value</string>
-    <string name="decrease_value" comment="Accessibility description for a button that decreases a numeric value by 1">Decrease value</string>
+    <string name="increase_value" comment="Accessibility description for a button that increases a numeric value by 1">Augmenter la valeur</string>
+    <string name="decrease_value" comment="Accessibility description for a button that decreases a numeric value by 1">Diminuer la valeur</string>
     <string name="invalid_value" comment="Error message in IncrementerNumberRangePreference when input is not a valid number">Valeur non valide</string>
     <string name="maximum_value_is" comment="Error message in IncrementerNumberRangePreference. %d is the maximum allowed value">La valeur maximale est %d</string>
     <string name="minimum_value_is" comment="Error message in IncrementerNumberRangePreference. %d is the minimum allowed value">La valeur minimale est %d</string>
@@ -277,8 +277,8 @@
     <string name="download_speed_unit" comment="Download speed. %1$s is an amount of data, e.g. \'1.2 MB\', giving \'1.2 MB/s\'">%1$s/s</string>
     <string name="download_speed_unknown" comment="Placeholder shown when the current download speed is unknown">-/s</string>
     <string name="download_time_unknown" comment="Placeholder when the remaining download time is unknown">-</string>
-    <string name="download_speed_label">Speed</string>
-    <string name="download_time_left_label">Time left</string>
+    <string name="download_speed_label">Vitesse</string>
+    <string name="download_time_left_label">Temps restant</string>
     <string name="deck_download_progress_message">Vous pouvez utiliser d\'autres applications pendant que le téléchargement est en cours d\'exécution</string>
     <string name="check_network">Veuillez vérifier votre connexion réseau</string>
     <string name="external_storage_unavailable">Téléchargement interrompu, le stockage externe n\'est pas disponible</string>
@@ -336,7 +336,7 @@
     <string name="tts_voices_chip_filter_to_internet" comment="     Filters a list of text to speech voices, to enable/disable voices which require the internet to     function.     This is on a chip control, so keep the text short, ideally one word">Internet</string>
     <string name="tts_voices_chip_filter_to_installable_audio" comment="     Displays a list of Text to Speech voices which should be downloaded/installed before use     This is on a chip control, so keep the text short, ideally one word">Installer</string>
     <string name="tts_voices_failed_opening_tts_system_settings" comment="error message if opening the system text to speech settings fails">Impossible d\'ouvrir les paramètres de la synthèse vocale</string>
-    <string name="shared_decks_ankiweb_login_limit">Shared decks are hosted on AnkiWeb, a free service separate from AnkiDroid. AnkiWeb asks you to log in to continue.</string>
+    <string name="shared_decks_ankiweb_login_limit">Les paquets partagés sont hébergés sur AnkiWeb, un service gratuit distinct d’AnkiDroid. AnkiWeb exige une connexion pour pouvoir continuer.</string>
     <string name="deck_description_field_hint">Description</string>
     <string name="deck_description_saved">Description mise à jour</string>
     <string name="format_deck_description_as_markdown">Formater en Markdown</string>
@@ -351,8 +351,8 @@
     <string name="previewer_back" comment="Name of the back button in the previewer" maxLength="28">Précédent</string>
     <string name="start_recording">Enregistrer</string>
     <string name="stop_recording">Arrêter</string>
-    <string name="pause_recording" comment="Description of a button which pauses an audio recording">Pause</string>
-    <string name="resume_recording" comment="Description of a button which continues a paused audio recording">Resume</string>
+    <string name="pause_recording" comment="Description of a button which pauses an audio recording">Mettre en pause</string>
+    <string name="resume_recording" comment="Description of a button which continues a paused audio recording">Reprendre</string>
     <string name="play_recording">Lecture</string>
     <string name="next_recording" comment="Description of a button to go to the next recording">Suivant</string>
     <!--  AlertDialog in the deleteCardTemplate  -->
@@ -387,7 +387,7 @@
     <string name="edit_profile" comment="Content description of the button that edits a profile in the profile list">Éditer le profil</string>
     <string name="delete_profile" comment="Content description of the button that deletes a profile in the profile list">Supprimer le profil</string>
     <!-- Profile that could not be opened -->
-    <string name="profile_load_failed_title" comment="Title of the dialog shown when the selected profile could not be opened at startup. %1$s is the name of that profile">Couldn’t open profile “%1$s”</string>
-    <string name="profile_load_failed_message" comment="Message of the dialog shown when the selected profile could not be opened at startup. %1$s is the name of the profile that was opened instead, %2$s is the name of the profile that could not be opened">Opened the “%1$s” profile instead. “%2$s” will be tried again next time.</string>
-    <string name="profile_load_failed_use_default" comment="Button in the dialog shown when the selected profile could not be opened. It makes AnkiDroid open the other profile from the next start. %1$s is the name of that other profile">Use “%1$s”</string>
+    <string name="profile_load_failed_title" comment="Title of the dialog shown when the selected profile could not be opened at startup. %1$s is the name of that profile">Impossible d’ouvrir le profil « %1$s »</string>
+    <string name="profile_load_failed_message" comment="Message of the dialog shown when the selected profile could not be opened at startup. %1$s is the name of the profile that was opened instead, %2$s is the name of the profile that could not be opened">Ouverture du profil « %1$s » à la place. La prochaine fois, tentative d’ouverture du profil « %2$s ».</string>
+    <string name="profile_load_failed_use_default" comment="Button in the dialog shown when the selected profile could not be opened. It makes AnkiDroid open the other profile from the next start. %1$s is the name of that other profile">Utiliser « %1$s »</string>
 </resources>

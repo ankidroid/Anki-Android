@@ -41,7 +41,7 @@
     <string name="no_cards_placeholder_description" comment="Text shown the first time AnkiDroid is opened, to explain what should be their first action.">Додај (флеш) картице кликом на +.</string>
     <!-- Reviewer -->
     <plurals name="reviewer_window_title" comment="Header of the reviewer, telling the users how many minutes remains before they have seen all cards.">
-        <item quantity="one">Остао је још %d минут</item>
+        <item quantity="one">%d minute left</item>
         <item quantity="few">%d minutes left</item>
         <item quantity="other">Остало је још %d минута</item>
     </plurals>
