@@ -5,7 +5,6 @@
 package com.ichi2.anki.libanki
 
 import androidx.annotation.CheckResult
-import androidx.annotation.VisibleForTesting
 import anki.notes.NoteFieldsCheckResponse
 import com.ichi2.anki.common.utils.annotation.KotlinCleanup
 import com.ichi2.anki.common.utils.emptyStringArray
@@ -22,9 +21,8 @@ class Note : Cloneable {
      */
     var id: NoteId = 0L
 
-    @get:VisibleForTesting
+    /** Set before [Collection.addNote] to choose the guid. [Collection.updateNote] also saves a changed guid */
     var guId: String? = null
-        private set
     private var _notetype: NotetypeJson? = null
 
     // Value type can't be lateinit. Thus using a backing field.
