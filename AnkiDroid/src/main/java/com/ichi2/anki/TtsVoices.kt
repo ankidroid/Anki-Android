@@ -349,13 +349,99 @@ fun Voice.toTtsVoice(engine: String) = AndroidTtsVoice(this, engine)
 // com.google.android.tts + cmn-cn-x-ccc-local
 
 /**
+ * Characters which a template would read as structure rather than as part of a voice name.
+ *
+ * A [Voice.name] is chosen by its engine, so it may contain any of them: Marmalade TTS names
+ * voices `engine:voice`, which made the copied `{{tts}}` snippet unusable (issue 23809).
+ *
+ * Verified against the backend this version pins, by rendering
+ * `{{tts de_DE voices=<name>:Front}}` for a voice named with each character:
+ *
+ * * `:` ends the filter, so no tts tag is produced and the field's text is shown
+ * * whitespace and `"` end the option, so the `[anki:tts]` markup is shown literally
+ * * `]` ends the tag, so the rest of the name is spoken as part of the text in a fallback
+ *   voice: a play button which speaks the wrong thing, rather than a visible failure
+ * * `}` ends the tag when it is doubled, so the template reports a problem; a single `}` away
+ *   from the end renders correctly, but it is replaced too rather than depending on position
+ * * `,` separates voices, so the name is split and the requested voice is never found
+ *
+ * `{` is left alone: it cannot end a tag, and the same check shows it renders correctly.
+ *
+ * The whitespace is spelled out rather than written `\s`: the backend ends an option on ASCII
+ * whitespace alone, while Android's regex engine matches more than the one these tests run on,
+ * which would otherwise let a voice's name depend on where it was built.
+ */
+private const val UNSAFE_IN_TEMPLATE = ":,]\"} \t\n\u000B\u000C\r"
+
+/**
+ * Introduces an escape in [templateSafeName]: a template reads it as an ordinary character, and
+ * engines use it far more rarely than `_`.
+ */
+private const val TEMPLATE_ESCAPE = '~'
+
+/**
+ * Spells out the hex digits [templateSafeName] appends, rather than formatting them: a name is
+ * an identifier which libAnki matches exactly, so it must not depend on the device's locale.
+ */
+private const val TEMPLATE_ESCAPE_DIGITS = "0123456789ABCDEF"
+
+/**
+ * The name libAnki knows a voice by: [engineReportedName] with each [UNSAFE_IN_TEMPLATE]
+ * character replaced by [TEMPLATE_ESCAPE] and its two-digit hex code.
+ *
+ * Replacing every unsafe character with one stand-in loses which character it was, so two
+ * voices of a single engine could end up sharing a name: an engine reporting both `a:b` and
+ * `a,b` would expose both as `a_b`, and the snippet the voices dialog copies could not say
+ * which of them it meant. Encoding the character instead keeps distinct voices distinct, which
+ * is what makes that snippet worth trusting.
+ *
+ * [TEMPLATE_ESCAPE] is itself escaped, so no two names can produce the same result. A name
+ * holding nothing unsafe is returned unchanged, which keeps templates that already name a
+ * voice working and keeps the name readable: `_` is deliberately not the escape, because
+ * engines use it freely (`jm_kumo`).
+ */
+private fun templateSafeName(
+    engine: String,
+    voice: Voice,
+): String =
+    buildString {
+        for (character in engineReportedName(engine, voice)) {
+            when (character) {
+                TEMPLATE_ESCAPE -> append(TEMPLATE_ESCAPE).append(TEMPLATE_ESCAPE)
+                in UNSAFE_IN_TEMPLATE -> {
+                    append(TEMPLATE_ESCAPE)
+                    append(TEMPLATE_ESCAPE_DIGITS[character.code shr 4])
+                    append(TEMPLATE_ESCAPE_DIGITS[character.code and 0xF])
+                }
+                else -> append(character)
+            }
+        }
+    }
+
+/** The name a voice had before issue 23809 made it template-safe */
+private fun engineReportedName(
+    engine: String,
+    voice: Voice,
+) = "$engine-${voice.name}"
+
+/**
  * An instance of [TtsVoice] which allows access to the underlying [Voice] object
  */
 class AndroidTtsVoice(
     val voice: Voice,
     val engine: String,
-) : TtsVoice(name = "$engine-${voice.name}", lang = voice.locale.toAnkiTwoLetterCode()) {
+) : TtsVoice(name = templateSafeName(engine, voice), lang = voice.locale.toAnkiTwoLetterCode()) {
     override fun unavailable(): Boolean = voice.features.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)
+
+    /**
+     * The engine's own name, which identifies the voice exactly where [name] may not: replacing
+     * an unsafe character with `_` can give two voices of one engine the same [name], and then
+     * only this tells them apart.
+     *
+     * Templates written before issue 23809, including the workaround it documents, name a voice
+     * this way, and [matches] still accepts it.
+     */
+    override val canonicalName: String get() = engineReportedName(engine, voice)
 
     /**
      * The locale of the voice normalized to a human readable language/country, missing the variant
