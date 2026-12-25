@@ -8,21 +8,28 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.webkit.WebView
+import androidx.core.content.FileProvider
 import androidx.core.net.toUri
 import androidx.fragment.app.commitNow
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.ichi2.anki.RobolectricTest
+import com.ichi2.anki.multimedia.MultimediaActivity.Companion.EXTRA_FRAGMENT_ARGS
 import com.ichi2.anki.multimedia.MultimediaActivity.Companion.EXTRA_MEDIA_OPTIONS
+import com.ichi2.anki.multimediacard.fields.ImageField
+import com.ichi2.anki.multimediacard.impl.MultimediaEditableNote
 import com.ichi2.anki.workarounds.SafeWebViewLayout
+import com.ichi2.testutils.ShadowFileProviderPathStrategy
 import com.ichi2.testutils.launchFragmentInContainer
 import com.ichi2.testutils.withFragment
 import org.hamcrest.MatcherAssert.assertThat
+import org.hamcrest.Matchers.containsString
 import org.hamcrest.Matchers.equalTo
 import org.hamcrest.Matchers.notNullValue
 import org.hamcrest.Matchers.nullValue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
 import java.io.File
 
 /**
@@ -88,6 +95,72 @@ class MultimediaImageFragmentTest : RobolectricTest() {
 
             layout.destroy()
         }
+
+    @Test
+    @Config(shadows = [ShadowFileProviderPathStrategy::class])
+    fun `previewing an SVG image loads HTML img via FileProvider instead of raw SVG`() {
+        clearFileProviderRoots()
+        try {
+            val svgSource =
+                File(targetContext.cacheDir, "source.svg").apply {
+                    writeText(
+                        """
+                        <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        width="100"
+                        height="100">
+                          <rect width="100" height="100" fill="#17A1E5"/>
+                        </svg>
+                        """.trimIndent(),
+                    )
+                }
+            val svgUri =
+                EditorResultProvider.register().result(
+                    svgSource,
+                    displayName = "diagram.svg",
+                    mimeType = "image/svg+xml",
+                )
+            assertThat(targetContext.contentResolver.getType(svgUri), equalTo("image/svg+xml"))
+
+            val field = ImageField()
+            val note =
+                MultimediaEditableNote().apply {
+                    setNumFields(1)
+                    setField(0, field)
+                    freezeInitialFieldValues()
+                }
+            val argsFile =
+                MultimediaArgsStorage.create(targetContext).save(
+                    MultimediaActivityExtra(0, field, note, svgUri.toString()),
+                )
+
+            launchFragmentInContainer<MultimediaImageFragment>(
+                Bundle().apply {
+                    putSerializable(EXTRA_FRAGMENT_ARGS, argsFile)
+                    putSerializable(EXTRA_MEDIA_OPTIONS, MultimediaImageFragment.ImageOptions.GALLERY)
+                },
+            ).use { scenario ->
+                scenario.withFragment {
+                    advanceRobolectricLooper()
+                    val webView = binding.multimediaWebView.getChildAt(0) as WebView
+                    val lastLoad = shadowOf(webView).lastLoadDataWithBaseURL
+                    assertThat("SVG preview should load as HTML, not raw image/svg+xml", lastLoad.mimeType, equalTo("text/html"))
+
+                    val internalized = requireNotNull(viewModel.currentMultimediaPath.value)
+                    assertThat(internalized.extension, equalTo("svg"))
+                    val expectedContentUri =
+                        FileProvider.getUriForFile(
+                            targetContext,
+                            "${targetContext.packageName}.apkgfileprovider",
+                            internalized,
+                        )
+                    assertThat(lastLoad.data, containsString("""<img src="$expectedContentUri""""))
+                }
+            }
+        } finally {
+            clearFileProviderRoots()
+        }
+    }
 
     private fun withImageFragment(block: MultimediaImageFragment.() -> Unit) =
         launchFragmentInContainer<MultimediaImageFragment>(

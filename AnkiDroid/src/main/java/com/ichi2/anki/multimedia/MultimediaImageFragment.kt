@@ -10,7 +10,6 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
-import android.graphics.drawable.BitmapDrawable
 import android.net.Uri
 import android.os.Bundle
 import android.provider.MediaStore
@@ -18,22 +17,18 @@ import android.text.format.Formatter
 import android.view.View
 import android.webkit.WebView
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.annotation.DrawableRes
 import androidx.annotation.VisibleForTesting
 import androidx.appcompat.app.AlertDialog
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.ViewCompositionStrategy
-import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.os.BundleCompat
-import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import com.ichi2.anki.CollectionManager.TR
 import com.ichi2.anki.CommonString
 import com.ichi2.anki.DrawingFragment
 import com.ichi2.anki.R
@@ -48,8 +43,6 @@ import com.ichi2.anki.multimedia.MultimediaUtils.createCachedFile
 import com.ichi2.anki.multimedia.MultimediaUtils.createImageFile
 import com.ichi2.anki.multimedia.MultimediaUtils.createNewCacheImageFile
 import com.ichi2.anki.snackbar.showSnackbar
-import com.ichi2.anki.utils.ext.convertToString
-import com.ichi2.anki.utils.ext.toBase64Png
 import com.ichi2.anki.utils.savedStateViewModelFactory
 import com.ichi2.anki.workarounds.OnWebViewRecreatedListener
 import com.ichi2.anki.workarounds.SafeWebViewClient
@@ -62,23 +55,17 @@ import com.ichi2.utils.ExifUtil
 import com.ichi2.utils.FileUtil
 import com.ichi2.utils.message
 import com.ichi2.utils.negativeButton
-import com.ichi2.utils.openInputStreamSafe
 import com.ichi2.utils.positiveButton
 import com.ichi2.utils.show
 import dev.androidbroadcast.vbpd.viewBinding
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.FileOutputStream
 import java.io.IOException
 import java.text.NumberFormat
-
-private const val SVG_IMAGE = "image/svg+xml"
 
 @NeedsTest("Ensure correct option is executed i.e. gallery or camera")
 class MultimediaImageFragment :
@@ -615,61 +602,26 @@ class MultimediaImageFragment :
 
     /**
      * Previews the selected image in a WebView.
-     * Handles both SVG and non-SVG images (e.g., JPG, PNG) and displays the image based on its MIME type.
+     * Handles images (e.g., JPG, PNG , SVG) and displays the image based on its MIME type.
      *
      * @param imageUri The URI of the selected image.
      */
     private fun previewImage(imageUri: Uri) {
         previewedImage = imageUri
-        val mimeType = context?.contentResolver?.getType(imageUri)
-
         // Get the WebView and set it visible
         binding.multimediaWebView.apply {
             visibility = View.VISIBLE
-
-            // Load image based on its MIME type
-            // SVGs require special handling due to their XML-based format and rendering complexities.
-            // Raster images (e.g., JPG, PNG) can be rendered directly using an <img> tag in HTML.
-            when (mimeType) {
-                SVG_IMAGE -> loadSvgImage(imageUri)
-                else -> loadImage(imageUri)
-            }
+            loadImage(imageUri)
         }
     }
 
     /**
-     * Loads and previews an SVG image in the WebView.
+     * Loads and previews an image (e.g., JPG, PNG , SVG) in the WebView.
      *
-     * @param imageUri The URI of the SVG image.
-     */
-    private fun SafeWebViewLayout.loadSvgImage(imageUri: Uri) {
-        viewLifecycleOwner.lifecycleScope.launch {
-            try {
-                val svgData = withContext(Dispatchers.IO) { loadSvgFromUri(imageUri) }
-                if (svgData != null) {
-                    Timber.i("Selected image is an SVG.")
-
-                    loadDataWithBaseURL(null, svgData, SVG_IMAGE, "UTF-8", null)
-                } else {
-                    Timber.w("Failed to load SVG from URI")
-                    showErrorInWebView()
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Timber.w(e, "Error loading SVG preview")
-                showErrorInWebView()
-            }
-        }
-    }
-
-    /**
-     * Loads and previews a non-SVG image (e.g., JPG, PNG) in the WebView.
-     *
-     * @param imageUri The URI of the non-SVG image.
+     * @param imageUri The URI of the image.
      */
     private fun SafeWebViewLayout.loadImage(imageUri: Uri) {
-        Timber.i("Loading non-SVG image using WebView")
+        Timber.i("Loading image using WebView")
 
         try {
             // Reuse the selected file for its FileProvider URI: importing it could copy it onto itself.
@@ -708,22 +660,6 @@ class MultimediaImageFragment :
         val context = context ?: return null
         val authority = context.applicationContext.packageName + ".apkgfileprovider"
         return FileProvider.getUriForFile(context, authority, file)
-    }
-
-    /** Shows an error image along with an error text **/
-    private fun showErrorInWebView() {
-        val base64Image = getBitmapDrawable(R.drawable.ic_image_not_supported).toBase64Png()
-
-        val errorHtml =
-            """
-            <html>
-                <body style="text-align:center;">
-                    <img src="data:image/png;base64,$base64Image" alt="${TR.notetypeErrorNoImageToShow()}"/>
-                </body>
-            </html>
-            """.trimIndent()
-
-        binding.multimediaWebView.loadDataWithBaseURL(null, errorHtml, "text/html", "UTF-8", null)
     }
 
     @VisibleForTesting
@@ -781,24 +717,6 @@ class MultimediaImageFragment :
                 .getIntent(requireContext())
         imageCropperLauncher.launch(intent)
     }
-
-    /**
-     * Loads an SVG file from the given URI and returns its content as a string.
-     *
-     * @param uri The URI of the SVG file to be loaded.
-     * @return The content of the SVG file as a string, or null if an error occurs.
-     */
-    private fun loadSvgFromUri(uri: Uri): String? =
-        try {
-            // our own cache file reads directly; openInputStreamSafe blocks /data
-            val inputStream =
-                cachedFileOrNull(uri)?.inputStream()
-                    ?: context?.contentResolver?.openInputStreamSafe(uri)
-            inputStream?.use { it.convertToString() }
-        } catch (e: Exception) {
-            Timber.w(e, "Error reading SVG from URI")
-            null
-        }
 
     /**
      * Rotate and compress the image, with the side effect of the current image being backed by a new file
@@ -912,7 +830,3 @@ class MultimediaImageFragment :
         DRAWING,
     }
 }
-
-private fun Fragment.getBitmapDrawable(
-    @DrawableRes resId: Int,
-) = ContextCompat.getDrawable(requireContext(), resId) as BitmapDrawable
