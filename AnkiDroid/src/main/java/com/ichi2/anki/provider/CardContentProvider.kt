@@ -468,7 +468,7 @@ class CardContentProvider : ContentProvider() {
                 val name = col.decks.name(id)
                 val columns = projection ?: FlashCardsContract.Deck.DEFAULT_COLUMNS
                 val rv = MatrixCursor(columns, 1)
-                val counts = JSONArray(listOf(col.sched.counts()))
+                val counts = col.sched.counts().let { JSONArray(listOf(it.lrn, it.rev, it.new)) }
                 addDeckToCursor(id, name, counts, rv, col, columns)
                 rv
             }
