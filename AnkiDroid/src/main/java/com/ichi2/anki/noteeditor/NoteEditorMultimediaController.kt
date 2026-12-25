@@ -305,6 +305,14 @@ internal class NoteEditorMultimediaController(
                     }
                     fragment.markMultimediaChanged()
                 } catch (e: MediaSizeLimitExceededException) {
+                    // Leaving the editor cancels this task, but this catch still runs
+                    // if the size check had already failed. The fragment is detached by then,
+                    // so requireContext() in showLargeMediaFileWarning  would throw: skip it
+                    fun isEditorClosed() = !fragment.isAdded || fragment.activity?.isFinishing == true
+                    if (isEditorClosed()) {
+                        Timber.d("Editor closed during size check, skipping large media file warning")
+                        return@launchCatchingTask
+                    }
                     fragment.showLargeMediaFileWarning(
                         e.fileName,
                         e.fileSize,
