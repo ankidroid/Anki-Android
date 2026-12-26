@@ -96,6 +96,7 @@ class ReviewerViewModel(
     val undoLabelFlow = MutableStateFlow<String?>(null)
     val redoLabelFlow = MutableStateFlow<String?>(null)
     val countsFlow = savedStateHandle.getMutableStateFlow(KEY_COUNTS, StudyCounts())
+    private val shownCardIdFlow = savedStateHandle.getMutableStateFlow(KEY_SHOWN_CARD_ID, null as CardId?)
     val typeAnswerFlow = MutableStateFlow<TypeAnswer?>(null)
     val onTypedAnswerResultFlow = MutableSharedFlow<CompletableDeferred<String>>()
     val onCardUpdatedFlow = MutableSharedFlow<Unit>()
@@ -164,8 +165,35 @@ class ReviewerViewModel(
         Timber.v("ReviewerViewModel::onPageFinished %b", isAfterRecreation)
         if (isAfterRecreation) {
             launchCatchingIO {
+                // Update the current card first to check if the queue has changed
+                // If the previously shown card is no longer in the queue, the current card will be different
+                queueState =
+                    asyncIO {
+                        withCol {
+                            sched.currentQueueState()
+                        }
+                    }
+                val state = queueState.await()
+                if (state == null) {
+                    finishResultFlow.emit(RESULT_NO_MORE_CARDS)
+                    return@launchCatchingIO
+                }
+                state.timeboxReached?.let {
+                    timeBoxReachedFlow.emit(it)
+                    return@launchCatchingIO
+                }
+
+                val card = state.topCard
+                currentCard = CompletableDeferred(card)
+                autoAdvance.onCardChange(card)
+                onCardUpdatedFlow.emit(Unit)
+
                 // TODO handle "Don't keep activities"
-                if (showingAnswer.value) {
+                // If the card in the queue has changed (e.g., previous card was suspended),
+                // show the question instead of the answer to avoid revealing the wrong card's answer
+                val wasShowingAnswer = showingAnswer.value
+                val savedCardId = shownCardIdFlow.value
+                if (wasShowingAnswer && savedCardId == card.id) {
                     showAnswer()
                     // on configuration change: mutationSignal & queueState are retained
                     // on process death: a new queueState/mutationSignal exist. Call
@@ -174,6 +202,8 @@ class ReviewerViewModel(
                         runStateMutationHook()
                     }
                 } else {
+                    // Card changed or wasn't showing answer - always show question
+                    showingAnswer.emit(false)
                     showQuestion()
                 }
             }
@@ -225,6 +255,8 @@ class ReviewerViewModel(
         updateNextTimes()
         autoAdvance.cancelQuestionAction()
         showAnswer()
+        // Track the card ID that is being shown with its answer
+        shownCardIdFlow.value = currentCard.await().id
         loadAndPlayMedia(CardSide.ANSWER)
         if (!autoAdvance.shouldWaitForAudio()) {
             autoAdvance.onShowAnswer()
@@ -612,6 +644,8 @@ class ReviewerViewModel(
         setupAnswerTimer(card)
         autoAdvance.onCardChange(card)
         onCardUpdatedFlow.emit(Unit) // must be before showQuestion()
+        // Reset the shown card ID when showing a new question
+        shownCardIdFlow.value = card.id
         showQuestion()
         loadAndPlayMedia(CardSide.QUESTION)
         canBuryNoteFlow.emit(isBuryNoteAvailable(card))
@@ -857,5 +891,6 @@ class ReviewerViewModel(
     companion object {
         private const val KEY_PREVIOUS_CARD_ID = "key_previous_card_id"
         private const val KEY_COUNTS = "counts"
+        private const val KEY_SHOWN_CARD_ID = "shown_card_id"
     }
 }
