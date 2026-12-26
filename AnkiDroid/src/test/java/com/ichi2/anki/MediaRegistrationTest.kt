@@ -12,6 +12,7 @@ import android.provider.OpenableColumns
 import androidx.core.graphics.createBitmap
 import androidx.core.net.toUri
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.ichi2.testutils.getJavaMethodAsAccessible
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.mock
@@ -23,6 +24,7 @@ import java.io.ByteArrayOutputStream
 import java.util.Base64
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 @RunWith(AndroidJUnit4::class)
@@ -392,5 +394,83 @@ class MediaRegistrationTest : RobolectricTest() {
         ShadowContentResolver.registerProviderInternal("clipboard", provider)
         shadowOf(targetContext.contentResolver).registerInputStreamSupplier(uri) { data.inputStream() }
         return uri
+    }
+
+    private val checkMediaSize =
+        getJavaMethodAsAccessible(
+            MediaRegistration::class.java,
+            "checkMediaSize",
+            Long::class.javaPrimitiveType!!,
+            Boolean::class.javaPrimitiveType!!,
+            Boolean::class.javaPrimitiveType!!,
+            Function1::class.java,
+        )
+
+    private fun assertMediaError(
+        size: Long,
+        isImage: Boolean,
+        isVideo: Boolean,
+        expected: MediaRegistration.MediaError,
+    ) {
+        var capturedError: MediaRegistration.MediaError? = null
+        val withinLimit =
+            checkMediaSize.invoke(
+                MediaRegistration,
+                size,
+                isImage,
+                isVideo,
+                { error: MediaRegistration.MediaError ->
+                    capturedError = error
+                },
+            ) as Boolean
+        assertFalse(withinLimit)
+        assertEquals(expected, capturedError)
+    }
+
+    @Test
+    fun `checkMediaSize returns true when size is within limit`() {
+        var errorCalled = false
+        val withinLimit =
+            checkMediaSize.invoke(
+                MediaRegistration,
+                5_000_000L,
+                false,
+                false,
+                { _: MediaRegistration.MediaError ->
+                    errorCalled = true
+                },
+            ) as Boolean
+        assertTrue(withinLimit)
+        assertFalse(errorCalled)
+    }
+
+    @Test
+    fun `checkMediaSize shows ImageTooLarge when image exceeds limit`() {
+        assertMediaError(
+            5_000_001L,
+            isImage = true,
+            isVideo = false,
+            expected = MediaRegistration.MediaError.ImageTooLarge,
+        )
+    }
+
+    @Test
+    fun `checkMediaSize shows VideoTooLarge when video exceeds limit`() {
+        assertMediaError(
+            5_000_001L,
+            isImage = false,
+            isVideo = true,
+            expected = MediaRegistration.MediaError.VideoTooLarge,
+        )
+    }
+
+    @Test
+    fun `checkMediaSize shows AudioTooLarge when audio exceeds limit`() {
+        assertMediaError(
+            5_000_001L,
+            isImage = false,
+            isVideo = false,
+            expected = MediaRegistration.MediaError.AudioTooLarge,
+        )
     }
 }
