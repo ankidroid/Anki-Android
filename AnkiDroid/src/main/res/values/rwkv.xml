@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="rwkv_title" translatable="false">RWKV</string>
+    <string name="rwkv_description">Enable FSRS above to use RWKV. Curve calculates intervals. Instant chooses reviews using your desired retention. The setting applies to this preset.</string>
+    <string name="rwkv_off">Off</string>
+    <string name="rwkv_curve">Curve</string>
+    <string name="rwkv_instant">Instant with FSRS intervals</string>
+    <string name="rwkv_both">Instant with Curve intervals</string>
+    <string name="rwkv_import">Import Small models</string>
+    <string name="rwkv_import_hint">Select the weights.f32.bin file for Curve (SM195TH), Instant (SM205SIO), or both. Models stay on this device. Only import models you have permission to use.</string>
+    <string name="rwkv_import_error">Could not import one or more files. Choose the original Small model weights.</string>
+    <string name="rwkv_ready">Installed</string>
+    <string name="rwkv_missing">Missing</string>
+    <string name="rwkv_fallback">A preset needs missing RWKV models. Standard scheduling is active for that preset. Import the models in Deck Options → RWKV.</string>
+    <string name="rwkv_spacing_seconds">Minimum seconds between repeats</string>
+    <string name="rwkv_spacing_reviews">Minimum intervening reviews</string>
+    <string name="rwkv_grade_order">Keep Hard, Good and Easy intervals in order</string>
+    <string name="rwkv_from_creation">Measure the first review from card creation</string>
+</resources>
