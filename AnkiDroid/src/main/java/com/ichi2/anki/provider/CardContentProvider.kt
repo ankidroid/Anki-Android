@@ -21,6 +21,7 @@ import anki.scheduler.CardAnswer
 import com.ichi2.anki.AnkiDroidApp
 import com.ichi2.anki.BuildConfig
 import com.ichi2.anki.CollectionManager
+import com.ichi2.anki.CollectionManager.withCol
 import com.ichi2.anki.FlashCardsContract
 import com.ichi2.anki.api.Flag
 import com.ichi2.anki.backend.queryCursor
@@ -51,6 +52,7 @@ import com.ichi2.anki.observability.ChangeManager
 import com.ichi2.utils.FileUtil
 import com.ichi2.utils.FileUtil.internalizeUri
 import com.ichi2.utils.Permissions.arePermissionsDefinedInManifest
+import kotlinx.coroutines.runBlocking
 import net.ankiweb.rsdroid.BackendException
 import net.ankiweb.rsdroid.exceptions.BackendDeckIsFilteredException
 import net.ankiweb.rsdroid.exceptions.BackendNotFoundException
@@ -376,8 +378,7 @@ class CardContentProvider : ContentProvider() {
             SCHEDULE -> {
                 val columns = projection ?: FlashCardsContract.ReviewInfo.DEFAULT_COLUMNS
                 val rv = MatrixCursor(columns, 1)
-                val selectedDeckBeforeQuery = col.decks.selected()
-                var deckIdOfTemporarilySelectedDeck: DeckId = -1
+                var requestedDeckId: DeckId? = null
                 var limit = 1 // the number of scheduled cards to return
                 var selectionArgIndex = 0
 
@@ -397,10 +398,11 @@ class CardContentProvider : ContentProvider() {
                             if ("limit" == keyAndValue[0].trim()) {
                                 limit = value.toInt()
                             } else if ("deckID" == keyAndValue[0].trim()) {
-                                deckIdOfTemporarilySelectedDeck = value.toLong()
-                                if (!selectDeckWithCheck(col, deckIdOfTemporarilySelectedDeck)) {
+                                val deckId = value.toLong()
+                                if (!deckExists(col, deckId)) {
                                     return rv // if the provided deckID is wrong, return empty cursor.
                                 }
+                                requestedDeckId = deckId
                             }
                         } catch (nfe: NumberFormatException) {
                             Timber.w(nfe)
@@ -408,31 +410,35 @@ class CardContentProvider : ContentProvider() {
                     }
                 }
 
-                // retrieve the number of cards provided by the selection parameter "limit"
-                val cards =
-                    col.backend
-                        .getQueuedCards(
-                            fetchLimit = limit,
-                            intradayLearningOnly = false,
-                        ).cardsList
-                        .map { Card(it.card) }
+                fun addQueuedCards() {
+                    // retrieve the number of cards provided by the selection parameter "limit"
+                    val cards =
+                        col.backend
+                            .getQueuedCards(
+                                fetchLimit = limit,
+                                intradayLearningOnly = false,
+                            ).cardsList
+                            .map { Card(it.card) }
 
-                val buttonCount = 4
-                var k = 0
-                while (k < limit) {
-                    val currentCard = cards.getOrNull(k) ?: break
-                    val buttonTexts = JSONArray()
-                    var i = 0
-                    while (i < buttonCount) {
-                        buttonTexts.put(col.sched.nextIvlStr(currentCard, CardAnswer.Rating.forNumber(i)))
-                        i++
+                    val buttonCount = 4
+                    var k = 0
+                    while (k < limit) {
+                        val currentCard = cards.getOrNull(k) ?: break
+                        val buttonTexts = JSONArray()
+                        var i = 0
+                        while (i < buttonCount) {
+                            buttonTexts.put(col.sched.nextIvlStr(currentCard, CardAnswer.Rating.forNumber(i)))
+                            i++
+                        }
+                        addReviewInfoToCursor(currentCard, buttonTexts, buttonCount, rv, col, columns)
+                        k++
                     }
-                    addReviewInfoToCursor(currentCard, buttonTexts, buttonCount, rv, col, columns)
-                    k++
                 }
-                if (deckIdOfTemporarilySelectedDeck != -1L) { // if the selected deck was changed
-                    // change the selected deck back to the one it was before the query
-                    col.decks.select(selectedDeckBeforeQuery)
+
+                when (val deckId = requestedDeckId) {
+                    null -> addQueuedCards()
+                    // `withCol` stops other `withCol` calls from using the temporary selection
+                    else -> runBlocking { withCol { withDeckSelected(deckId) { addQueuedCards() } } }
                 }
                 rv
             }
@@ -1395,9 +1401,13 @@ class CardContentProvider : ContentProvider() {
     private fun selectDeckWithCheck(
         col: Collection,
         did: DeckId,
+    ): Boolean = deckExists(col, did).also { if (it) col.decks.select(did) }
+
+    private fun deckExists(
+        col: Collection,
+        did: DeckId,
     ): Boolean =
-        if (col.decks.getLegacy(did) != null) {
-            col.decks.select(did)
+        if (col.decks.have(did)) {
             true
         } else {
             Timber.e(
@@ -1543,4 +1553,36 @@ private val Card.fsrsDesiredRetention: Float?
 private fun notifyAllValuesChanged() {
     // TODO: Use more specific OpChanges instead of ALL
     ChangeManager.publishAllValuesChanged()
+}
+
+/**
+ * Runs [block] with [deckId] selected, then restores the selected deck and the undo history.
+ *
+ * `config.set` could select a deck without an undo step, but wouldn't rebuild the card queue: [block]
+ * could receive cards from the previous deck.
+ *
+ * Call this inside [withCol], so other `withCol` calls don't use the temporary selection.
+ */
+internal fun <T> Collection.withDeckSelected(
+    deckId: DeckId,
+    block: () -> T,
+): T {
+    val selectedDeck = decks.selected()
+    // selecting the same deck adds no undo step, so there would be nothing to undo
+    if (deckId == selectedDeck) return block()
+
+    decks.select(deckId)
+    val selectionStep = undoStatus().lastStep
+    try {
+        return block()
+    } finally {
+        if (undoStatus().lastStep == selectionStep) {
+            undo()
+            // no change to the value: this stops 'Select Deck' from being offered as a redo
+            config.set(Decks.CURRENT_DECK, selectedDeck)
+        } else {
+            // code outside `withCol` made a change (e.g. a review): undo() would revert it
+            decks.select(selectedDeck)
+        }
+    }
 }
