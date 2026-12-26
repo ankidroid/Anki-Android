@@ -200,4 +200,26 @@ class DecksTest : InMemoryAnkiTest() {
 
         assertThat("filtered and home deck", decks.cardCount(deckWithNoChildren, filteredDeck, includeSubdecks = false), equalTo(3))
     }
+
+    @Test
+    fun testParentsByName() {
+        val decks = col.decks
+        assertTrue(decks.parentsByName("single").isEmpty())
+
+        val parentId = addDeck("parent")
+        val childId = addDeck("parent::child")
+        addDeck("parent::child::grandchild")
+
+        val parents = decks.parentsByName("parent::child::grandchild")
+        assertEquals(2, parents.size)
+        assertEquals(parentId, parents[0].id)
+        assertEquals(childId, parents[1].id)
+
+        assertTrue(decks.parentsByName("nonexistent::child::grandchild").isEmpty())
+
+        val soloId = addDeck("solo")
+        val partial = decks.parentsByName("solo::missing::leaf")
+        assertEquals(1, partial.size)
+        assertEquals(soloId, partial[0].id)
+    }
 }
