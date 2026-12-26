@@ -6,6 +6,7 @@ import android.content.Intent
 import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
+import androidx.appcompat.app.AlertDialog
 import androidx.core.view.isVisible
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
@@ -13,6 +14,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.cash.turbine.test
 import com.google.android.material.chip.Chip
 import com.ichi2.anki.CardBrowser
+import com.ichi2.anki.CommonString
 import com.ichi2.anki.Flag
 import com.ichi2.anki.R
 import com.ichi2.anki.RobolectricTest
@@ -25,6 +27,7 @@ import com.ichi2.anki.browser.search.StandardSearchFragment
 import com.ichi2.anki.browser.search.requireChildFragment
 import com.ichi2.anki.common.crashreporting.CrashReportService
 import com.ichi2.anki.common.crashreporting.CrashReporter
+import com.ichi2.anki.dialogs.utils.message
 import com.ichi2.anki.filtered.FilteredDeckOptionsFragment
 import com.ichi2.anki.getVisibleRows
 import com.ichi2.anki.libanki.DeckNameId
@@ -267,6 +270,34 @@ class CardBrowserFragmentTest : RobolectricTest() {
 
             assertThat(col.findCards(search), containsInAnyOrder(first.firstCard().id, second.firstCard().id))
         }
+
+    @Test
+    fun `a filtered deck is not made from a deck named current`() {
+        // 'deck:current' would gather the selected deck's cards instead
+        val originalThrowOnShowError = throwOnShowError
+        try {
+            withCardBrowserFragment {
+                throwOnShowError = false
+                addBasicNote("selected").apply { moveToDeck("current") }
+                val deckId = requireNotNull(col.decks.idForName("current"))
+                activityViewModel.searchRequestFlow.update { request ->
+                    request.copy(query = "").copyFilters { it.copy(decks = listOf(DeckNameId("current", deckId))) }
+                }
+
+                showFilteredDeckScreen()
+                advanceRobolectricLooper()
+
+                assertNull(shadowOf(requireActivity()).peekNextStartedActivity(), "the filtered deck screen is opened")
+                val error = assertNotNull(ShadowDialog.getLatestDialog() as AlertDialog?, "an error is shown")
+                assertThat(
+                    error.message,
+                    equalTo(targetContext.getString(CommonString.error_search_deck_name_is_keyword, "current")),
+                )
+            }
+        } finally {
+            throwOnShowError = originalThrowOnShowError
+        }
+    }
 
     @Test
     fun `invalid browser query is not reported as a crash when creating a filtered deck`() {

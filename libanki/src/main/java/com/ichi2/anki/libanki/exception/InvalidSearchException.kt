@@ -2,6 +2,6 @@
 
 package com.ichi2.anki.libanki.exception
 
-class InvalidSearchException(
+open class InvalidSearchException(
     e: Exception,
 ) : IllegalArgumentException(e.message, e)
