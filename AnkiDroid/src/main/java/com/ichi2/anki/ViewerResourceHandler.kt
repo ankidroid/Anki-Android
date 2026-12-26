@@ -45,15 +45,25 @@ class ViewerResourceHandler(
                 return WebResourceResponse(guessMimeType(path), null, inputStream)
             }
 
-            val file = mediaDir.withFileNameSafe(path)
-            if (!file.exists()) {
-                return null
-            }
+            val file =
+                mediaDir.withFileNameSafe(path).let { requested ->
+                    if (requested.exists()) {
+                        requested
+                    } else {
+                        val parent = requested.parentFile ?: return null
+                        val match =
+                            parent
+                                .list()
+                                ?.firstOrNull { it.equals(requested.name, ignoreCase = true) }
+                                ?: return null
+                        mediaDir.withFileNameSafe(File(parent, match).relativeTo(mediaDir).path)
+                    }
+                }
             request.requestHeaders[RANGE_HEADER]?.let { range ->
                 return handlePartialContent(file, range)
             }
             val inputStream = FileInputStream(file)
-            val mimeType = guessMimeType(path)
+            val mimeType = guessMimeType(file.path)
             return WebResourceResponse(mimeType, null, inputStream)
         } catch (e: SecurityException) {
             Timber.w("Path traversal attempt blocked")
