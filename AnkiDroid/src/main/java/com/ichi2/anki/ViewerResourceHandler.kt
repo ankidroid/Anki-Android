@@ -3,16 +3,21 @@
 package com.ichi2.anki
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
+import androidx.core.graphics.createBitmap
 import com.ichi2.anki.common.annotations.NeedsTest
 import com.ichi2.anki.common.storage.CollectionHelper
 import com.ichi2.utils.AssetHelper.guessMimeType
 import com.ichi2.utils.withFileNameSafe
+import org.aomedia.avif.android.AvifDecoder
 import timber.log.Timber
 import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileInputStream
+import java.nio.ByteBuffer
 
 private const val RANGE_HEADER = "Range"
 private const val MATHJAX_PATH_PREFIX = "/_anki/js/vendor/mathjax/"
@@ -52,6 +57,11 @@ class ViewerResourceHandler(
             request.requestHeaders[RANGE_HEADER]?.let { range ->
                 return handlePartialContent(file, range)
             }
+            // Some WebViews (e.g. Onyx Boox) are built without AVIF support, and do not 'Accept' it
+            val acceptsAvif = request.requestHeaders["Accept"]?.contains("image/avif") ?: true
+            if (!acceptsAvif && path.endsWith(".avif", ignoreCase = true)) {
+                avifToPng(file)?.let { return it }
+            }
             val inputStream = FileInputStream(file)
             val mimeType = guessMimeType(path)
             return WebResourceResponse(mimeType, null, inputStream)
@@ -62,6 +72,19 @@ class ViewerResourceHandler(
             Timber.d("File not found")
             return null
         }
+    }
+
+    /** @return [file] as a PNG, or `null` if it could not be decoded */
+    private fun avifToPng(file: File): WebResourceResponse? {
+        val bytes = file.readBytes()
+        // the decoder requires a direct buffer
+        val data = ByteBuffer.allocateDirect(bytes.size).put(bytes)
+        val info = AvifDecoder.Info()
+        if (!AvifDecoder.getInfo(data, bytes.size, info)) return null
+        val bitmap = createBitmap(info.width, info.height)
+        if (!AvifDecoder.decode(data, bytes.size, bitmap)) return null
+        val png = ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        return WebResourceResponse("image/png", null, ByteArrayInputStream(png.toByteArray()))
     }
 
     @NeedsTest("seeking audio - 16513")

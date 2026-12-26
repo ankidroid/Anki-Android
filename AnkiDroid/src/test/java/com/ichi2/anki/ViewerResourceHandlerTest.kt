@@ -55,16 +55,29 @@ class ViewerResourceHandlerTest : RobolectricTest() {
         assertEquals(expected, assertNotNull(response).data.bufferedReader().use { it.readText() })
     }
 
+    @Test
+    fun `AVIF is not converted if the WebView supports it`() {
+        File(mediaDir, "image.avif").writeText("avif")
+
+        val request = request("/image.avif", mapOf("Accept" to "image/avif,image/webp,*/*;q=0.8"))
+        val response = ViewerResourceHandler(targetContext).shouldInterceptRequest(request)
+
+        assertEquals("avif", assertNotNull(response).data.reader().readText())
+    }
+
     private fun readAssetText(path: String): String =
         targetContext.assets
             .open(path)
             .bufferedReader()
             .use { it.readText() }
 
-    private fun request(path: String): WebResourceRequest =
+    private fun request(
+        path: String,
+        headers: Map<String, String> = emptyMap(),
+    ): WebResourceRequest =
         mock {
             on { url } doReturn "${PostRequestBridge.BASE_URL.removeSuffix("/")}$path".toUri()
             on { method } doReturn "GET"
-            on { requestHeaders } doReturn emptyMap()
+            on { requestHeaders } doReturn headers
         }
 }
