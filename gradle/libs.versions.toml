@@ -13,6 +13,8 @@ apiMinSdk = "16"
 
 targetSdk = "36"  # affects SDK downloads in the ankidroid.plugins.robolectric-downloader
 acra = '5.13.1'
+# https://github.com/AOMediaCodec/libavif/tags
+aomediaAvif = "1.3.0.841110fd"
 ktlint = '1.8.0'
 # AGP is included in Android Studio and changelogs are not well maintained/at a stable URL
 # Open https://developer.android.com/build/releases/gradle-plugin#patch-releases
@@ -145,6 +147,7 @@ acra-limiter = { module = "ch.acra:acra-limiter", version.ref = "acra" }
 acra-toast = { module = "ch.acra:acra-toast", version.ref = "acra" }
 acra-dialog = { module = "ch.acra:acra-dialog", version.ref = "acra" }
 acra-http = { module = "ch.acra:acra-http", version.ref = "acra" }
+aomedia-avif = { module = "org.aomedia.avif.android:avif", version.ref = "aomediaAvif" }
 android-image-cropper = { module = "com.vanniktech:android-image-cropper", version.ref = "imageCropper" }
 androidx-constraintlayout = { module = "androidx.constraintlayout:constraintlayout", version.ref = "androidxConstraintlayout" }
 androidx-fragment-ktx = { module = "androidx.fragment:fragment-ktx", version.ref = "androidxFragmentKtx" }
