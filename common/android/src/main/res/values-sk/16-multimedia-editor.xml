@@ -49,15 +49,15 @@
     <string name="multimedia_editor_audio_view_create_failed">Nepodarilo sa vytvoriť lištu nahrávania</string>
     <!-- Crop function-->
     <string name="crop_image">Chcete tento obrázok orezať?</string>
-    <string name="crop_button" maxLength="28">Crop</string>
-    <string name="external_image_editor_no_changes">No changes were returned.</string>
-    <string name="save_dialog_content">Current image size is %sMB. Default image size limit is 1MB. Do you want to compress it?</string>
+    <string name="crop_button" maxLength="28">Orezať</string>
+    <string name="external_image_editor_no_changes">Neboli vrátené žiadne zmeny.</string>
+    <string name="save_dialog_content">Aktuálna veľkosť obrázka je %s MB. Predvolený limit veľkosti obrázka je 1 MB. Chcete ho skomprimovať?</string>
     <string name="select_image_failed">"Chyba pri zvolenom obrázku, prosím skúste znovu"</string>
-    <string name="audio_recording_field_list" comment="Displays a list of the field data in the note editor while audio recording is taking place">Field Contents</string>
-    <string name="crop_image_size_notice">The image is too big to be handled by the crop editor. Please resize it and try again!</string>
-    <string name="reselect" maxLength="28">Reselect</string>
-    <string name="waveform_button_description">Show audio waveform</string>
-    <string name="field_content_description">Show field content</string>
-    <string name="delete_audio_button_description">Delete recording</string>
-    <string name="insert_recording" maxLength="28" comment="Button of the note editor\'s audio recorder. Adds the finished recording to the field">Insert</string>
+    <string name="audio_recording_field_list" comment="Displays a list of the field data in the note editor while audio recording is taking place">Obsah polí</string>
+    <string name="crop_image_size_notice">Obrázok je pre editor orezania príliš veľký. Zmenšite ho a skúste to znova!</string>
+    <string name="reselect" maxLength="28">Vybrať znova</string>
+    <string name="waveform_button_description">Zobraziť zvukovú vlnu</string>
+    <string name="field_content_description">Zobraziť obsah poľa</string>
+    <string name="delete_audio_button_description">Odstrániť nahrávku</string>
+    <string name="insert_recording" maxLength="28" comment="Button of the note editor\'s audio recorder. Adds the finished recording to the field">Vložiť</string>
 </resources>

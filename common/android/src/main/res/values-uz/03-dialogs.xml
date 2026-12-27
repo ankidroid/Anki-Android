@@ -48,8 +48,8 @@
     <string name="custom_study_extend_limits_title">Kunlik limitni oşiriş</string>
     <string name="custom_study_increase">Oşiriş</string>
     <string name="custom_study_forgotten">Ötgan x kun içida unutilgan kartalarni takrorlaş:</string>
-    <string name="custom_study_ahead_description">Review cards due in the next:</string>
-    <string name="custom_study_preview">Preview new cards added in the last:</string>
+    <string name="custom_study_ahead_description">Keyingi neça kun içida körib çiqilişi kerak bölgan kartalar:</string>
+    <string name="custom_study_preview">Oxirgi neça kun içida qöşilgan yangi kartalarga razm soliş</string>
     <string name="custom_study_tags">Dastadan x ta karta tanlaş:</string>
     <string name="storage_full_title">Saqlaş xotirasi töla</string>
     <string name="storage_almost_full_title">Saqlaş xotirasi deyarli töla</string>
@@ -78,7 +78,7 @@
     <string name="dialog_positive_overwrite">Ustiga yoziş</string>
     <string name="dialog_positive_repair">Tuzatiş</string>
     <string name="dialog_positive_replace">Almaştiriş</string>
-    <string name="sync_clock_off_with_current_time">%1$s\n\nCorrect the date and time, or enable automatic date and time, then sync again.\n\nYour device’s current time is: %2$s</string>
+    <string name="sync_clock_off_with_current_time">%1$s\n\nSana va vaqtni töğrilang yoki sana va vaqtni avtomatik aniqlaş funksiyasini yoqing, söngra qayta sinxronlang.\n\nQurilmangizdagi hozirgi vaqt: %2$s</string>
     <string name="dialog_collection_path_not_dir">Körsatilgan yöl yaroqli katalog emas</string>
     <string name="dialog_invalid_custom_certificate">Taʼminlangan matn yaroqli PEM bilan kodlangan X509 sertifikatiga mos kelmaydi</string>
     <string name="dialog_invalid_custom_certificate_title">Sertifikatni tekşirişda xatolik</string>
@@ -275,6 +275,6 @@
     <string name="switch_profile_title" comment="Title of the dialog that confirms switching to another profile. %1$s is the profile name">“%1$s”ga ötilsinmi?</string>
     <string name="switch_profile_message" comment="Message of the dialog that confirms switching to another profile. %1$s is the app name: \'AnkiDroid\'">Uşbu profilni oçiş uçun %1$s qayta işga tuşadi.</string>
     <string name="switch_profile_confirm" comment="Button that confirms switching to another profile">Ötiş</string>
-    <string name="switch_profile_blocked" comment="Shown when the user tries to switch profiles while a sync or backup is running. %1$s is the app name: \'AnkiDroid\'">%1$s is syncing or backing up. Try again when it finishes.</string>
-    <string name="switch_profile_failed" comment="Shown when AnkiDroid could not switch to another profile. %1$s is the profile name">Couldn’t switch to “%1$s”. Try again.</string>
+    <string name="switch_profile_blocked" comment="Shown when the user tries to switch profiles while a sync or backup is running. %1$s is the app name: \'AnkiDroid\'">%1$s sinxronlanmoqda yoki zaxira nusxasi yaratilmoqda. Jarayon tugagaç, qayta urinib köring.</string>
+    <string name="switch_profile_failed" comment="Shown when AnkiDroid could not switch to another profile. %1$s is the profile name">“%1$s”ga ötib bölmadi. Qayta urinib köring.</string>
 </resources>

@@ -436,7 +436,7 @@
     <string name="show_answer_buttons" maxLength="41">Cevap düğmelerini göster</string>
     <string name="hide_hard_and_easy" maxLength="41">\"Zor\" ve \"Kolay\" düğmelerini gizle</string>
     <string name="answer_buttons_theme_colors" maxLength="41" comment="Use the same color in the answer buttons, matching the theme\'s color instead of Anki\'s">Tema renklerini kullan</string>
-    <string name="answer_buttons_hidden" comment="Shown in the preview of the answer buttons settings when the answer buttons are hidden">Buttons hidden</string>
+    <string name="answer_buttons_hidden" comment="Shown in the preview of the answer buttons settings when the answer buttons are hidden">Düğmeler gizli</string>
     <string name="reviewer_frame_style" maxLength="41">Çerçeve tarzı</string>
     <string name="reviewer_frame_style_card" maxLength="41" comment="Style name of the \'Card\' card frame of the Study Screen">Kart</string>
     <string name="reviewer_frame_style_box" maxLength="41" comment="Style name of the \'Box\' card frame of the Study Screen">Kutu</string>
