@@ -4,10 +4,13 @@
 package com.ichi2.anki.noteeditor
 
 import android.app.Activity
+import android.content.ContentProvider
 import android.content.Intent
+import android.database.MatrixCursor
 import android.net.Uri
 import android.os.Bundle
 import android.provider.MediaStore
+import android.provider.OpenableColumns
 import androidx.core.net.toUri
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.ichi2.anki.CollectionManager
@@ -24,6 +27,7 @@ import com.ichi2.anki.multimediacard.fields.ImageField
 import com.ichi2.anki.noteeditor.NoteEditorMultimediaController.Companion.STATE_KEY_IMAGE_CACHE
 import com.ichi2.anki.throwOnShowError
 import io.mockk.every
+import io.mockk.mockk
 import io.mockk.mockkConstructor
 import io.mockk.verify
 import kotlinx.coroutines.asCoroutineDispatcher
@@ -35,6 +39,7 @@ import org.hamcrest.Matchers.nullValue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowContentResolver
 import org.robolectric.shadows.ShadowDialog
 import java.io.File
 import java.io.IOException
@@ -107,6 +112,43 @@ class NoteEditorMultimediaControllerTest : RobolectricTest() {
         advanceRobolectricLooper()
 
         assertGalleryEditor(shadowOf(controller.get()).nextStartedActivityForResult.intent, imageUri, 1)
+    }
+
+    @Test
+    fun `shared image does not reopen multimedia editor after note editor recreation`() {
+        ensureCollectionLoadIsSynchronous()
+        val imageUri = "content://files/shared.png".toUri()
+        val provider =
+            mockk<ContentProvider>(relaxed = true) {
+                every { query(imageUri, any(), any(), any(), any()) } answers {
+                    MatrixCursor(arrayOf(OpenableColumns.DISPLAY_NAME)).apply { addRow(arrayOf("shared.png")) }
+                }
+            }
+        ShadowContentResolver.registerProviderInternal("files", provider)
+        shadowOf(targetContext.contentResolver).registerInputStreamSupplier(imageUri) {
+            byteArrayOf(1, 2, 3).inputStream()
+        }
+
+        val intent =
+            Intent(Intent.ACTION_SEND).apply {
+                putExtra(NoteEditorFragment.EXTRA_CALLER, NoteEditorFragment.Companion.NoteEditorCaller.ADD_IMAGE.value)
+                putExtra(Intent.EXTRA_STREAM, imageUri)
+            }
+        val controller =
+            startActivityControllerNormallyOpenCollectionWithIntent(
+                NoteEditorActivity::class.java,
+                intent,
+            )
+        advanceRobolectricLooper()
+
+        val firstLaunch = shadowOf(controller.get()).nextStartedActivityForResult
+        assertThat(firstLaunch?.intent?.component?.className, equalTo(MultimediaActivity::class.java.name))
+        assertThat(shadowOf(controller.get()).nextStartedActivityForResult, nullValue())
+
+        controller.recreate()
+        advanceRobolectricLooper()
+
+        assertThat(shadowOf(controller.get()).nextStartedActivityForResult, nullValue())
     }
 
     @Test
