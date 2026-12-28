@@ -70,6 +70,7 @@ import com.ichi2.anki.requireActivity
 import com.ichi2.anki.snackbar.showSnackbar
 import com.ichi2.anki.ui.internationalization.sentenceCase
 import com.ichi2.anki.utils.ext.dismissAllDialogFragments
+import com.ichi2.anki.utils.ext.dismissAllDialogFragmentsWhenResumed
 import com.ichi2.anki.utils.ext.getIntOrNull
 import com.ichi2.anki.utils.ext.showDialogFragment
 import com.ichi2.anki.withProgress
@@ -210,7 +211,9 @@ class CustomStudyDialog :
                         }
                     }
                 } finally {
-                    activity.dismissAllDialogFragments()
+                    // The session can be created while the app is in the background, when a plain
+                    // dismissal would be dropped by the FragmentManager. See issue 23939.
+                    activity.dismissAllDialogFragmentsWhenResumed()
                 }
             }
         }
