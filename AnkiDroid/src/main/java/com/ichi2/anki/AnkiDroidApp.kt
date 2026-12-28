@@ -293,6 +293,9 @@ open class AnkiDroidApp :
             setup(methodName = "initAnkiBackend") {
                 // Note: This method runs before logs are enabled.
                 Os.setenv("PLATFORM", syncPlatform(), false)
+                if (BuildConfig.RWKV_BACKEND) {
+                    Os.setenv("ANKIDROID_RWKV_MODELS", RwkvModels.directory(this@AnkiDroidApp).absolutePath, true)
+                }
                 // enable debug logging of sync actions
                 if (BuildConfig.DEBUG) {
                     Os.setenv("RUST_LOG", "info,anki::sync=debug,anki::media=debug,fsrs=error", false)

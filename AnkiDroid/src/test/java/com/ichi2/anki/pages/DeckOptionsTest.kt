@@ -2,11 +2,18 @@
 
 package com.ichi2.anki.pages
 
+import android.app.Activity
+import android.content.ClipData
+import android.content.Intent
+import androidx.appcompat.app.AlertDialog
 import androidx.core.net.toUri
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import anki.deck_config.UpdateDeckConfigsMode
 import anki.deck_config.UpdateDeckConfigsRequest
+import com.ichi2.anki.BuildConfig
+import com.ichi2.anki.R
 import com.ichi2.anki.RobolectricTest
+import com.ichi2.anki.dialogs.utils.message
 import com.ichi2.anki.libanki.Consts
 import com.ichi2.anki.settings.Prefs
 import com.ichi2.testutils.assertNoActivityStarted
@@ -19,10 +26,13 @@ import com.ichi2.testutils.webView
 import org.hamcrest.MatcherAssert.assertThat
 import org.hamcrest.Matchers.containsString
 import org.junit.After
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.kotlin.whenever
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowDialog
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
@@ -41,6 +51,35 @@ class DeckOptionsTest : RobolectricTest() {
     override fun tearDown() {
         super.tearDown()
         Prefs.clear()
+    }
+
+    @Test
+    fun `RWKV import explains each failed selection in picker order`() {
+        assumeTrue(BuildConfig.RWKV_BACKEND)
+        withDeckOptions {
+            val webView = webViewLayout.webView
+            val request = mockWebResourceRequest("ankidroid://rwkv/import")
+            whenever(request.hasGesture()).thenReturn(true)
+            assertTrue(shadowOf(webView).webViewClient.shouldOverrideUrlLoading(webView, request))
+            val activity = shadowOf(requireActivity())
+            val picker = activity.nextStartedActivityForResult.intent
+            val small = "content://models/first/weights.f32.bin".toUri()
+            val denied = "content://models/second/weights.f32.bin".toUri()
+            val resolver = shadowOf(targetContext.contentResolver)
+            resolver.registerInputStreamSupplier(small) { ByteArray(100).inputStream() }
+            resolver.registerInputStreamSupplier(denied) { throw SecurityException() }
+            val result =
+                Intent().apply {
+                    clipData = ClipData.newRawUri(null, small).apply { addItem(ClipData.Item(denied)) }
+                }
+            activity.receiveResult(picker, Activity.RESULT_OK, result)
+
+            advanceRobolectricLooperUntil { ShadowDialog.getLatestDialog()?.isShowing == true }
+            val dialog = assertIs<AlertDialog>(ShadowDialog.getLatestDialog())
+            val first = getString(R.string.rwkv_import_file_error, 1, getString(R.string.rwkv_import_size))
+            val second = getString(R.string.rwkv_import_file_error, 2, getString(R.string.rwkv_import_denied))
+            assertEquals("$first\n\n$second", dialog.message)
+        }
     }
 
     @Test

@@ -7,6 +7,7 @@ import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
+import com.ichi2.anki.BuildConfig
 import com.ichi2.anki.CollectionManager.TR
 import com.ichi2.anki.R
 import com.ichi2.anki.SingleFragmentActivity
@@ -23,6 +24,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.json.JSONObject
 import org.junit.After
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 import kotlin.test.assertEquals
@@ -45,6 +47,49 @@ class DeckOptionsTest : InstrumentedTest() {
     fun restoreState() {
         col.config.set("fsrs", fsrsWasEnabled)
         testContext.sharedPrefs().edit { remove(doubleTapIntervalKey) }
+    }
+
+    @Test
+    fun rwkvControlsEditOnlyTheCurrentPresetsSchedulingFlags() {
+        assumeTrue(BuildConfig.RWKV_BACKEND)
+        withDeckOptions {
+            waitForPageCondition("!!document.getElementById('rwkv-mode')", "RWKV section did not load")
+            evaluateJavascript(
+                """
+                globalThis.${'$'}deckOptions.then(page => {
+                    const preset = page.auxData();
+                    const mode = document.getElementById("rwkv-mode");
+                    const key = "jschoreels.rwkv";
+                    preset.set({ unrelated: 7, [key]: { futureOption: true } });
+                    preset.subscribe(data => { globalThis.rwkvTest = data; });
+                    globalThis.updateRwkvModels(1);
+                    globalThis.pairDisabled = mode.options[3].disabled && !mode.options[1].disabled;
+                    globalThis.updateRwkvModels(3);
+                    mode.value = "3";
+                    mode.dispatchEvent(new Event("change"));
+                });
+                """.trimIndent(),
+            )
+            waitForPageCondition("!!globalThis.rwkvTest", "preset did not update")
+            assertEquals("true", evaluateJavascript("globalThis.pairDisabled"))
+            val enabled = JSONObject(evaluateJavascript("globalThis.rwkvTest")).getJSONObject("jschoreels.rwkv")
+            assertTrue(enabled.getBoolean("rwkv_review_enabled"))
+            assertTrue(enabled.getBoolean("rwkv_review_instant_order_enabled"))
+            evaluateJavascript(
+                """
+                (() => {
+                    const mode = document.getElementById("rwkv-mode");
+                    mode.value = "0";
+                    mode.dispatchEvent(new Event("change"));
+                })();
+                """.trimIndent(),
+            )
+            val saved = JSONObject(evaluateJavascript("globalThis.rwkvTest"))
+            assertEquals(7, saved.getInt("unrelated"))
+            val options = saved.getJSONObject("jschoreels.rwkv")
+            assertTrue(options.getBoolean("futureOption"))
+            assertEquals(1, options.length())
+        }
     }
 
     @Test

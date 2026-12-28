@@ -172,6 +172,7 @@ import com.ichi2.anki.export.ExportDialogFragment
 import com.ichi2.anki.filtered.FilteredDeckOptionsFragment
 import com.ichi2.anki.introduction.CollectionPermissionScreenLauncher
 import com.ichi2.anki.introduction.hasCollectionStoragePermissions
+import com.ichi2.anki.libanki.Consts
 import com.ichi2.anki.libanki.DeckId
 import com.ichi2.anki.libanki.sched.DeckNode
 import com.ichi2.anki.mediacheck.MediaCheckFragment
@@ -232,12 +233,14 @@ import com.ichi2.utils.positiveButton
 import com.ichi2.utils.show
 import com.ichi2.utils.showDialogIfWebViewOutdated
 import com.ichi2.utils.title
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import net.ankiweb.rsdroid.Translations
 import timber.log.Timber
 import java.io.File
@@ -987,7 +990,21 @@ open class DeckPicker :
             scrollToFocusedDeck()
         }
 
+        var checkRwkvModels = BuildConfig.RWKV_BACKEND
+
         fun onDecksReloaded(focusedDeckChanged: Boolean) {
+            if (checkRwkvModels) {
+                checkRwkvModels = false
+                launchCatchingTask {
+                    val required = withCol { RwkvModels.required(decks.getDeckConfigsForUpdate(Consts.DEFAULT_DECK_ID)) }
+                    if (required.isNotEmpty()) {
+                        val installed = withContext(Dispatchers.IO) { RwkvModels.installed(this@DeckPicker) }
+                        if (!installed.containsAll(required)) {
+                            showThemedToast(this@DeckPicker, getString(R.string.rwkv_fallback), false)
+                        }
+                    }
+                }
+            }
             hideProgressBar()
             // TODO: Refresh deck metadata in the reminder pane
             // A changed selection already refreshes the panel via onFocusedDeckChanged.

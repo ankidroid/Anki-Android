@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="rwkv_description">Enable FSRS above to use RWKV. Curve calculates intervals. Instant chooses reviews using your desired retention. The setting applies to this preset.</string>
+    <string name="rwkv_off">Off</string>
+    <string name="rwkv_curve">Curve</string>
+    <string name="rwkv_instant">Instant with FSRS intervals</string>
+    <string name="rwkv_both">Instant with Curve intervals</string>
+    <string name="rwkv_import">Import Small models</string>
+    <string name="rwkv_import_hint">Select the weights.f32.bin file for Curve (SM195TH), Instant (SM205SIO), or both. Models stay on this device. Only import models you have permission to use.</string>
+    <string name="rwkv_import_too_many">Select at most two files, one for Curve and one for Instant.</string>
+    <string name="rwkv_import_error">RWKV import error</string>
+    <string name="rwkv_import_file_error">File %1$d: %2$s</string>
+    <string name="rwkv_import_size">Unexpected file size. Download the original SM195TH or SM205SIO weights and try again.</string>
+    <string name="rwkv_import_checksum">The file size is correct, but the SHA-256 checksum does not match SM195TH or SM205SIO. Check the model version or download the file again.</string>
+    <string name="rwkv_import_unreadable">Could not open the file. Save it to Downloads and select it again.</string>
+    <string name="rwkv_import_denied">Access denied. Select the file again to grant read access.</string>
+    <string name="rwkv_import_io">Could not read or save the model. Check that the file is available and the device has enough free space.</string>
+    <string name="rwkv_ready">Installed</string>
+    <string name="rwkv_missing">Missing</string>
+    <string name="rwkv_fallback">A preset needs missing RWKV models. Standard scheduling is active for that preset. Import the models in Deck Options → RWKV.</string>
+    <string name="rwkv_spacing_seconds">Minimum seconds between repeats</string>
+    <string name="rwkv_spacing_reviews">Minimum intervening reviews</string>
+    <string name="rwkv_grade_order">Keep Hard, Good and Easy intervals in order</string>
+    <string name="rwkv_from_creation">Measure the first review from card creation</string>
+</resources>
