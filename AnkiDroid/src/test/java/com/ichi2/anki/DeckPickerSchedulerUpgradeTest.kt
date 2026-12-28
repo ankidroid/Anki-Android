@@ -4,7 +4,6 @@ package com.ichi2.anki
 
 import android.content.Intent
 import android.view.KeyEvent
-import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.edit
 import com.ichi2.anki.CollectionManager.TR
@@ -95,15 +94,6 @@ class DeckPickerSchedulerUpgradeTest : RobolectricTest() {
         val controller = launchWithPrompt()
         recreate(controller)
         val activity = controller.get()
-        var cancellations = 0
-        activity.onBackPressedDispatcher.addCallback(
-            activity,
-            object : OnBackPressedCallback(true) {
-                override fun handleOnBackPressed() {
-                    cancellations++
-                }
-            },
-        )
         val dialog = upgradeDialog(activity)
 
         if (back) {
@@ -114,12 +104,9 @@ class DeckPickerSchedulerUpgradeTest : RobolectricTest() {
         }
         advanceRobolectricLooper()
 
-        assertEquals(1, cancellations)
+        assertTrue(activity.isFinishing)
         assertEquals(1L, col.config.schedulerVersion)
         assertFalse(dialog.isShowing)
-        recreate(controller)
-        refresh(controller.get())
-        assertNoUpgradePrompt()
     }
 
     private fun launchWithPrompt(): ActivityController<DeckPicker> {

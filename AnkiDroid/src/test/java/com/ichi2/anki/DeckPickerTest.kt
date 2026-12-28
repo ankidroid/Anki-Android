@@ -65,6 +65,7 @@ import com.ichi2.anki.dialogs.DeckPickerConfirmDeleteDeckDialog
 import com.ichi2.anki.dialogs.DeckPickerContextMenu.DeckPickerContextMenuOption
 import com.ichi2.anki.dialogs.DeckPickerContextMenuResult
 import com.ichi2.anki.dialogs.DeckSelectionDialog
+import com.ichi2.anki.dialogs.SchedulerUpgradeDialog
 import com.ichi2.anki.dialogs.SyncErrorDialog
 import com.ichi2.anki.dialogs.setDeckPickerContextMenuResult
 import com.ichi2.anki.dialogs.utils.input
@@ -786,8 +787,7 @@ class DeckPickerTest : RobolectricTest() {
                 DeckPickerEx::class.java,
                 Intent(),
             )
-        val studyOptionsFragment =
-            deckPickerEx.supportFragmentManager.findFragmentById(R.id.studyoptions_fragment) as StudyOptionsFragment?
+        val studyOptionsFragment = deckPickerEx.fragment
         assertThat(
             "Study options should show on start on tablet",
             studyOptionsFragment,
@@ -1051,6 +1051,41 @@ class DeckPickerTest : RobolectricTest() {
         }
 
     @Test
+    fun `back exits when deleting the last card hides tablet reminders`() =
+        withReminderPanel {
+            assertEquals(DEFAULT_DECK_ID, getColUnsafe.decks.selected())
+            val pane = assertNotNull(binding.studyoptionsFrame)
+            assertTrue(pane.isShown)
+
+            assertTrue(menu().performIdentifierAction(R.id.action_deck_delete, 0))
+            advanceRobolectricLooperUntil { viewModel.flowOfCollectionHasNoCards.value && !pane.isShown }
+            assertEquals(DEFAULT_DECK_ID, getColUnsafe.decks.selected())
+
+            onBackPressedDispatcher.onBackPressed()
+            advanceRobolectricLooper()
+
+            assertTrue(isFinishing, "Back should exit DeckPicker when reminders are hidden")
+        }
+
+    @Test
+    fun `cancel on the required scheduler upgrade exits with tablet reminders open`() =
+        withReminderPanel { reminders ->
+            col.config.set("schedVer", 1L)
+            col.modSchema(check = false)
+            reloadDecks()
+            advanceRobolectricLooperUntil { supportFragmentManager.findFragmentByTag(SchedulerUpgradeDialog.TAG) != null }
+            val prompt = assertNotNull(supportFragmentManager.findFragmentByTag(SchedulerUpgradeDialog.TAG) as? SchedulerUpgradeDialog)
+            val dialog = prompt.requireDialog() as AlertDialog
+            assertTrue(dialog.isShowing)
+            assertTrue(reminders.requireView().isShown)
+
+            dialog.getButton(AlertDialog.BUTTON_NEGATIVE).performClick()
+            advanceRobolectricLooper()
+
+            assertTrue(isFinishing, "Cancel should exit DeckPicker without upgrading the collection")
+        }
+
+    @Test
     fun `cancelling sync conflict after reload returns to reminders`() =
         withReminderPanel { reminders ->
             val dialog = showSyncConflict()
@@ -1071,7 +1106,7 @@ class DeckPickerTest : RobolectricTest() {
             reminders.navigateUp()
 
             assertNotNull(fragment)
-            assertEquals(0, supportFragmentManager.backStackEntryCount)
+            assertEquals(0, studyOptionsFragmentManager!!.backStackEntryCount)
         }
 
     @Test
@@ -1083,7 +1118,7 @@ class DeckPickerTest : RobolectricTest() {
             advanceRobolectricLooper()
 
             assertEquals(anotherDeck, assertNotNull(fragment).viewModel.selectedDeckId)
-            assertEquals(0, supportFragmentManager.backStackEntryCount)
+            assertEquals(0, studyOptionsFragmentManager!!.backStackEntryCount)
         }
 
     @Test
@@ -1159,13 +1194,13 @@ class DeckPickerTest : RobolectricTest() {
             for (deckId in listOf(1L, anotherDeck)) {
                 val studyOptions = assertNotNull(fragment)
                 studyOptions.layoutScroll().scrollTo(0, 200)
-                val savedState = supportFragmentManager.saveFragmentInstanceState(studyOptions)
+                val savedState = studyOptions.parentFragmentManager.saveFragmentInstanceState(studyOptions)
                 viewModel.selectDeck(deckId).join()
                 advanceRobolectricLooper()
 
                 // Recreate the fragment from its saved state, including its view hierarchy.
                 val restored = StudyOptionsFragment().apply { setInitialSavedState(savedState) }
-                supportFragmentManager.commitNow { replace(R.id.studyoptions_fragment, restored) }
+                studyOptionsFragmentManager!!.commitNow { replace(R.id.studyoptions_content, restored) }
                 advanceRobolectricLooper()
 
                 assertEquals(deckId, restored.viewModel.selectedDeckId)
@@ -1178,7 +1213,7 @@ class DeckPickerTest : RobolectricTest() {
     private fun DeckPicker.makeStudyOptionsScrollable() {
         val studyOptionsView = assertNotNull(fragment).requireView()
         studyOptionsView.findViewById<ScrollView>(R.id.studyoptions_scrollview).getChildAt(0).minimumHeight = 10000
-        supportFragmentManager.registerFragmentLifecycleCallbacks(
+        studyOptionsFragmentManager!!.registerFragmentLifecycleCallbacks(
             object : FragmentManager.FragmentLifecycleCallbacks() {
                 override fun onFragmentViewCreated(
                     fm: FragmentManager,
@@ -1213,7 +1248,7 @@ class DeckPickerTest : RobolectricTest() {
     }
 
     private val DeckPicker.sidePanel
-        get() = supportFragmentManager.findFragmentById(R.id.studyoptions_fragment)
+        get() = studyOptionsFragmentManager?.findFragmentById(R.id.studyoptions_content)
 
     private suspend fun DeckPicker.reloadDecks() {
         viewModel.reloadDeckCounts().join()
