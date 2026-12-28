@@ -69,11 +69,15 @@ fun MessageDialog(
             AnkiDroidDialogLayout(
                 preferredMinimumBodyHeight = minimumMessageHeight,
                 title = {
+                    val titleScroll = rememberScrollState()
                     Text(
                         title,
                         style = MaterialTheme.typography.headlineSmall,
                         color = AlertDialogDefaults.titleContentColor,
-                        modifier = Modifier.padding(bottom = titleBottomPadding),
+                        modifier =
+                            Modifier
+                                .padding(bottom = titleBottomPadding)
+                                .verticalScroll(titleScroll, enabled = titleScroll.maxValue > 0),
                     )
                 },
                 body = {
