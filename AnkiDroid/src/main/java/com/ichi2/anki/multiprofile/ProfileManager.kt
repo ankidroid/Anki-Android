@@ -126,7 +126,11 @@ class ProfileManager private constructor(
 
     fun wrap(context: Context): Context = activeProfileContext.wrap(context)
 
-    private fun isNameTaken(
+    /**
+     * Whether a profile other than [ignoring] already uses [name], ignoring case.
+     * [createNewProfile] and [renameProfile] reject such a name.
+     */
+    fun isNameTaken(
         name: ProfileName,
         ignoring: ProfileId? = null,
     ): Boolean = name.existsIn(getAllProfiles().filterKeys { it != ignoring }.values.map { it.displayName.value })
