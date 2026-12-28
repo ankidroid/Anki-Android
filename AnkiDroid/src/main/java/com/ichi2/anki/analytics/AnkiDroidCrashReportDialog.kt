@@ -56,7 +56,11 @@ class AnkiDroidCrashReportDialog :
     override fun buildCustomView(savedInstanceState: Bundle?): View {
         binding = DialogFeedbackBinding.inflate(layoutInflater)
 
-        binding.alwaysReport.isChecked = this.sharedPrefs().getBoolean("autoreportCheckboxValue", true)
+        val prefs = this.sharedPrefs()
+        val isNeverMode =
+            prefs.getString(CrashReporter.FEEDBACK_REPORT_KEY, CrashReporter.FEEDBACK_REPORT_ASK) ==
+                CrashReporter.FEEDBACK_REPORT_NEVER
+        binding.alwaysReport.isChecked = !isNeverMode && prefs.getBoolean("autoreportCheckboxValue", false)
         // Set user comment if reloading after the activity has been stopped
         savedInstanceState?.getString(STATE_COMMENT)?.let { savedComment ->
             binding.userComment.setText(savedComment)
