@@ -152,8 +152,17 @@ fun File.isInsideDirectoriesRemovedWithTheApp(context: Context): Boolean {
         context.externalCacheDirs.filterNotNull().any { this isInsideOf it } ||
         context.externalMediaDirs.filterNotNull().any { this isInsideOf it } ||
         context.obbDirs.filterNotNull().any { this isInsideOf it } ||
-        context.externalDirs.any { this isInsideOf it }
+        context.externalDirs.any { this isInsideOf it } ||
+        isInsideAppFolderOfAnyVolume(context.packageName)
 }
+
+private val APP_FOLDER_TYPES = setOf("data", "media", "obb")
+
+private fun File.isInsideAppFolderOfAnyVolume(packageName: String): Boolean =
+    generateSequence(canonicalFile) { it.parentFile }.any { folder ->
+        val type = folder.parentFile
+        folder.name == packageName && type?.name in APP_FOLDER_TYPES && type?.parentFile?.name == "Android"
+    }
 
 /*
  * Retrieves folders such as /storage/emulated/0/Android/data/com.ichi2.anki.
