@@ -37,7 +37,7 @@
     <string name="model_browser_template">Upraviť kartičky</string>
     <!--Rename-->
     <string name="rename_model">Premenovať typ poznámok</string>
-    <string name="rename_card_type" maxLength="28">Rename card type</string>
+    <string name="rename_card_type" maxLength="28">Premenovať typ kartičky</string>
     <!--Language Hint-->
     <string name="model_field_editor_language_hint_dialog_success_result">Nastaviť jazykový tip na %s</string>
     <!--Field Editing-->
@@ -48,8 +48,8 @@
     <string name="model_field_editor_changing">Aktualizácia polí</string>
     <string name="model_field_editor_sort_field">Usporiadať podľa tohto poľa</string>
     <!-- Card type -->
-    <string name="delete_card_type" maxLength="28">Delete card type</string>
-    <string name="add_card_type" maxLength="28">Add card type</string>
+    <string name="delete_card_type" maxLength="28">Odstrániť typ kartičky</string>
+    <string name="add_card_type" maxLength="28">Pridať typ kartičky</string>
     <!--Warnings-->
     <string name="model_delete_warning">Ste si istý, že si želáte vymazať tento typ poznámok?</string>
     <!--
@@ -57,23 +57,23 @@
         Delete the note types below?
         Basic, Basic (and reversed card), Cloze
      -->
-    <string name="model_delete_multiple_warning">Delete the note types below?\n %s</string>
+    <string name="model_delete_multiple_warning">Odstrániť nasledujúce typy poznámok?\n %s</string>
     <string name="field_delete_warning">Skutočne si prajete odstrániť toto pole?</string>
     <!--Model Add Suffixes-->
-    <string name="model_browser_add_add">Add: %1$s</string>
+    <string name="model_browser_add_add">Pridať: %1$s</string>
     <!--This prefix is used for standard note types-->
-    <string name="model_browser_add_clone">Clone: %1$s</string>
+    <string name="model_browser_add_clone">Klonovať: %1$s</string>
     <!--Browser Appearance-->
-    <string name="card_template_browser_appearance_summary">Vložte šablónu, ktorú prehliadač kartičiek použije na zobrazenie vašich kartičiek. Použite to na zobrazenie stručnejšej odpovede.\n\nPredok šablóny\n“Hlavné mesto {{Country}} je:”\nmôže byť v prehliadači kartičiek skrátené na\n“Hlavné mesto: {{Country}}”</string>
-    <string name="card_template_browser_appearance_question_format">Question format</string>
-    <string name="card_template_browser_appearance_answer_format">Answer format</string>
-    <string name="card_template_browser_appearance_restore_default_dialog">Are you sure you want to restore the browser appearance to default?</string>
+    <string name="card_template_browser_appearance_summary">Zadajte šablónu, ktorú prehliadač kartičiek použije na zobrazenie vašich kartičiek. Takto môžete zobraziť stručnejšiu odpoveď.\n\nŠablónu prednej strany\n„Hlavné mesto {{Country}} je:“\nmožno v prehliadači kartičiek skrátiť na\n„Hlavné mesto: {{Country}}“</string>
+    <string name="card_template_browser_appearance_question_format">Formát otázky</string>
+    <string name="card_template_browser_appearance_answer_format">Formát odpovede</string>
+    <string name="card_template_browser_appearance_restore_default_dialog">Naozaj chcete obnoviť predvolené zobrazenie v prehliadači?</string>
     <string name="card_template_browser_appearance_saving_note">Tieto zmeny sa aplikujú, keď sa uloží šablóna kartičiek</string>
     <!-- Deck Override -->
     <string name="card_template_editor_deck_override_on">Prepísanie balíčka (zapnuté)</string>
     <string name="card_template_editor_deck_override_off">Prepísanie balíčka (vypnuté)</string>
-    <string name="model_manager_deck_override_added_message">Nastaviť predvolený balíček ‘%1$s’ na ‘%2$s’</string>
-    <string name="model_manager_deck_override_removed_message">Odstránený predvolený balíček pre ‘%s’</string>
-    <string name="deck_override_explanation">Zvoľte balíček na umiestnenie nových ‘%s’ kartičiek</string>
+    <string name="model_manager_deck_override_added_message">Nastaviť predvolený balíček „%1$s“ na „%2$s“</string>
+    <string name="model_manager_deck_override_removed_message">Odstránený predvolený balíček pre „%s“</string>
+    <string name="deck_override_explanation">Zvoľte balíček na umiestnenie nových „%s“ kartičiek</string>
     <string name="deck_picker_dialog_filter_decks" maxLength="28">Filtrovať balíčky</string>
 </resources>

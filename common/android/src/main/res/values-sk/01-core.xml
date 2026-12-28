@@ -65,7 +65,7 @@
     <string name="ease_button_hard" maxLength="41" comment="In the reviewer, in the answer side. Label of the button that used by the user to state finding the correct answer was hard.">Ťažké</string>
     <string name="ease_button_good" maxLength="41" comment="In the reviewer, in the answer side. Label of the button that used by the user to state their answer was good.">Dobré</string>
     <string name="ease_button_easy" maxLength="41" comment="In the reviewer, in the answer side. Label of the button that used by the user to state that finding the answer to the question was easy.">Ľahké</string>
-    <string name="show_answer_hint_long_press" comment="In the reviewer, hint is shown when touching the show answer button and the user has the long-press accessibility setting enabled">\'%s\' is enabled</string>
+    <string name="show_answer_hint_long_press" comment="In the reviewer, hint is shown when touching the show answer button and the user has the long-press accessibility setting enabled">„%s“ je zapnuté</string>
     <!-- General -->
     <string name="undo" maxLength="28" comment="When tapping on this text, the last action is undone.">Späť</string>
     <string name="redo" maxLength="28" comment="Menu entry that allows to redo action that was just undone.">Obnoviť</string>
@@ -98,7 +98,7 @@
     <string name="empty_cram_label" maxLength="28">Vyprázdniť</string>
     <string name="create_subdeck">Vytvoriť podbalíček</string>
     <string name="empty_filtered_deck">Vyprázdňujem filtrovaný balíček&#8230;</string>
-    <string name="search_deck" comment="Deck search for selecting it">Deck search</string>
+    <string name="search_deck" comment="Deck search for selecting it">Hľadať balíček</string>
     <string name="empty_deck">Tento balíček je prázdny</string>
     <string name="invalid_deck_name">Neplatný názov balíčka</string>
     <string name="studyoptions_congrats_finished">Blahoželáme! Na dnes ste tento balíček dokončili.</string>
@@ -110,9 +110,9 @@
     <string name="continue_sync" tools:ignore="UnusedResources">Pokračovať v synchronizácii</string>
     <string name="sync_cancelled" tools:ignore="UnusedResources">Synchronizácia zrušená</string>
     <string name="sync_cancel_message" tools:ignore="UnusedResources">Ruší sa synchronizácia&#8230;\nMôže to chvíľu trvať.</string>
-    <string name="syncing_media">Syncing media</string>
+    <string name="syncing_media">Synchronizujú sa médiá</string>
     <string name="export_deck" maxLength="28">Exportovať balíček</string>
-    <string name="export_collection">Export collection</string>
+    <string name="export_collection">Exportovať zbierku</string>
     <!-- Card template editor -->
     <string name="title_activity_template_editor">Typy kartičiek</string>
     <string name="card_template_editor_deck_override" maxLength="28">Prepísanie balíčka</string>
@@ -132,50 +132,50 @@
         <item quantity="other">Vymazať “%2$s” typov kartičiek a ich %1$d kartičiek?</item>
     </plurals>
     <string name="card_template_editor_save_error">Nepodarilo sa uložiť zmeny pre šablóny kartičiek: %s</string>
-    <string name="card_template_editor_changes_saved">Changes saved</string>
+    <string name="card_template_editor_changes_saved">Zmeny boli uložené</string>
     <string name="template_for_current_card_deleted">Typ kartičky pre aktuálnu kartičku bol vymazaný.</string>
     <!-- Permissions -->
     <string name="read_write_permission_label">Čítať a písať do databázy AnkiDroid</string>
     <string name="read_write_permission_description">prístup k existujúcim poznámkam, kartičkám, typom poznámok, balíčkom ako aj vytváranie nových</string>
     <!-- Context Menu -->
-    <string name="card_browser_context_menu" comment="The value which appears in the system context menu.">Card browser</string>
-    <string name="context_menu_anki_card_label">Anki card</string>
+    <string name="card_browser_context_menu" comment="The value which appears in the system context menu.">Prehliadač kartičiek</string>
+    <string name="context_menu_anki_card_label">Kartička Anki</string>
     <!-- Sync conflict -->
-    <string name="sync_conflict_message_new">Kolekcie sa nedajú skombinovať.\nKtorú kolekciu chcete ponechať?</string>
+    <string name="sync_conflict_message_new">Zbierky sa nedajú skombinovať.\nKtorú zbierku chcete ponechať?</string>
     <string name="sync_conflict_keep_local_new" comment="Select AnkiDroid files to keep while syncing">AnkiDroid</string>
     <string name="sync_conflict_keep_remote_new" comment="Select AnkiWeb files to keep while syncing">AnkiWeb</string>
-    <string name="sync_conflict_remote_confirm_new">Nahradiť vašu kolekciu AnkiDroid kolekciou z AnkiWeb?</string>
-    <string name="sync_conflict_local_confirm_new">Nahradiť vašu kolekciu AnkiWeb kolekciou z AnkiDroid?</string>
-    <string name="sync_conflict_title_new">Vyberte kolekciu, ktorú chcete ponechať</string>
-    <string name="sync_conflict_replace_title">Nahradiť kolekciu</string>
+    <string name="sync_conflict_remote_confirm_new">Nahradiť vašu zbierku AnkiDroid zbierkou z AnkiWeb?</string>
+    <string name="sync_conflict_local_confirm_new">Nahradiť vašu zbierku AnkiWeb zbierkou z AnkiDroid?</string>
+    <string name="sync_conflict_title_new">Vyberte zbierku, ktorú chcete ponechať</string>
+    <string name="sync_conflict_replace_title">Nahradiť zbierku</string>
     <!-- Generic errors -->
-    <string name="error__etc__cannot_write_to_or_create_file">Cannot write to or create file %s</string>
-    <string name="directory_inaccessible_after_uninstall" comment="Dialog title if AnkiDroid can\'t access the collection once the app is installed">Inaccessible collection</string>
-    <string name="directory_inaccessible_after_uninstall_summary" comment="the parameter is the path to the AnkiDroid folder. Typically /storage/emulated/0/AnkiDroid">We are unable to access your collection after AnkiDroid is uninstalled due to a change in Play Store Policy\n\nYour data is safe and can be restored. It is located at\n%s\n\nSelect an option below to restore:</string>
-    <string name="directory_revoked_after_inactivity" comment="the first parameter is WRITE_EXTERNAL_STORAGE the second parameter is the path to the AnkiDroid folder. Typically /storage/emulated/0/AnkiDroid">Android has removed AnkiDroid\'s %1$s permission due to app inactivity.\n\nYour data is safe and can be restored. It is located at\n%2$s\n\nSelect an option below to restore:</string>
-    <string name="restore_data_from_ankiweb">Restore from AnkiWeb (recommended)</string>
-    <string name="install_non_play_store_ankidroid_recommended">Restore folder access (recommended)</string>
-    <string name="install_non_play_store_ankidroid">Restore folder access (advanced)</string>
-    <string name="restore_data_from_backup">Restore from .colpkg backup (advanced)</string>
-    <string name="create_new_collection">Create a new collection</string>
-    <string name="new_unsafe_collection">The new collection will be deleted from your phone if you uninstall AnkiDroid</string>
+    <string name="error__etc__cannot_write_to_or_create_file">Do súboru %s nie je možné zapisovať ani ho vytvoriť</string>
+    <string name="directory_inaccessible_after_uninstall" comment="Dialog title if AnkiDroid can\'t access the collection once the app is installed">Nedostupná zbierka</string>
+    <string name="directory_inaccessible_after_uninstall_summary" comment="the parameter is the path to the AnkiDroid folder. Typically /storage/emulated/0/AnkiDroid">Z dôvodu zmeny pravidiel Obchodu Play nemáme po odinštalovaní AnkiDroid prístup k vašej zbierke.\n\nVaše údaje sú v bezpečí a dajú sa obnoviť. Nachádzajú sa v\n%s\n\nNa obnovenie vyberte jednu z možností nižšie:</string>
+    <string name="directory_revoked_after_inactivity" comment="the first parameter is WRITE_EXTERNAL_STORAGE the second parameter is the path to the AnkiDroid folder. Typically /storage/emulated/0/AnkiDroid">Android odobral aplikácii AnkiDroid povolenie %1$s, pretože sa dlho nepoužívala.\n\nVaše údaje sú v bezpečí a dajú sa obnoviť. Nachádzajú sa v\n%2$s\n\nNa obnovenie vyberte jednu z možností nižšie:</string>
+    <string name="restore_data_from_ankiweb">Obnoviť z AnkiWeb (odporúčané)</string>
+    <string name="install_non_play_store_ankidroid_recommended">Obnoviť prístup k priečinku (odporúčané)</string>
+    <string name="install_non_play_store_ankidroid">Obnoviť prístup k priečinku (pokročilé)</string>
+    <string name="restore_data_from_backup">Obnoviť zo zálohy .colpkg (pokročilé)</string>
+    <string name="create_new_collection">Vytvoriť novú zbierku</string>
+    <string name="new_unsafe_collection">Ak AnkiDroid odinštalujete, nová zbierka sa z telefónu odstráni</string>
     <!-- Permissions screen -->
     <string name="permissions_screen_headline">AnkiDroid potrebuje niektoré povolenia aby fungoval.</string>
-    <string name="permissions_screen_optional_headline" comment="Explains that there are optional permissions that can be granted to AnkiDroid.">AnkiDroid works best with these permissions</string>
+    <string name="permissions_screen_optional_headline" comment="Explains that there are optional permissions that can be granted to AnkiDroid.">AnkiDroid funguje najlepšie s týmito povoleniami</string>
     <string name="storage_access_title">Prístup k úložisku</string>
-    <string name="storage_access_summary">Ukladá vašu kolekciu na bezpečné miesto, ktoré nebude vymazané po odinštalovaní aplikácie.</string>
-    <string name="all_files_access_title" comment="Name of the “All files access” permission from Android 10 and after. See [android.permission.MANAGE_EXTERNAL_STORAGE] on https://developer.android.com/training/data-storage/manage-all-files for context.">All files access</string>
-    <string name="image_occlusion">Image Occlusion</string>
-    <string name="microphone" comment="Title of the microphone permission in the permissions explanation screen.">Microphone</string>
-    <string name="microphone_permission_explanation" comment="Description explaining why AnkiDroid needs the microphone permission, shown on the permissions explanation screen.">Allows you to add sounds to cards and enables voice playback while reviewing</string>
-    <string name="notifications_permission_explanation" comment="Description explaining why AnkiDroid needs the notification permission.">Enables background media syncing and allows you to create review reminders</string>
-    <string name="heading_required_permissions" comment="Heading for the section of required permissions that the app needs to function, shown in the permissions explanation screen.">Required</string>
-    <string name="heading_optional_permissions" comment="Heading for the section of optional permissions that the app needs to function, shown in the permissions explanation screen.">Optional</string>
-    <string name="manually_grant_permissions" comment="Pop-up message that is shown to the user when they want to grant an app permission that must be granted via the OS settings screen.">This permission must be manually granted from Settings</string>
-    <string name="revoke_permissions" comment="Pop-up message that is shown to the user when they are revoking an app permission.">This permission must be manually revoked from Settings</string>
-    <string name="remove_account" comment="open a website to start the deletion of an AnkiWeb account">Remove account</string>
+    <string name="storage_access_summary">Ukladá vašu zbierku na bezpečné miesto, ktoré nebude odstránené po odinštalovaní aplikácie.</string>
+    <string name="all_files_access_title" comment="Name of the “All files access” permission from Android 10 and after. See [android.permission.MANAGE_EXTERNAL_STORAGE] on https://developer.android.com/training/data-storage/manage-all-files for context.">Prístup ku všetkým súborom</string>
+    <string name="image_occlusion">Zakrývanie obrázkov</string>
+    <string name="microphone" comment="Title of the microphone permission in the permissions explanation screen.">Mikrofón</string>
+    <string name="microphone_permission_explanation" comment="Description explaining why AnkiDroid needs the microphone permission, shown on the permissions explanation screen.">Umožňuje pridávať do kartičiek zvuky a prehrávať hlas počas opakovania</string>
+    <string name="notifications_permission_explanation" comment="Description explaining why AnkiDroid needs the notification permission.">Umožňuje synchronizáciu médií na pozadí a vytváranie pripomienok na opakovanie</string>
+    <string name="heading_required_permissions" comment="Heading for the section of required permissions that the app needs to function, shown in the permissions explanation screen.">Povinné</string>
+    <string name="heading_optional_permissions" comment="Heading for the section of optional permissions that the app needs to function, shown in the permissions explanation screen.">Voliteľné</string>
+    <string name="manually_grant_permissions" comment="Pop-up message that is shown to the user when they want to grant an app permission that must be granted via the OS settings screen.">Toto povolenie je potrebné udeliť ručne v Nastaveniach</string>
+    <string name="revoke_permissions" comment="Pop-up message that is shown to the user when they are revoking an app permission.">Toto povolenie je potrebné odobrať ručne v Nastaveniach</string>
+    <string name="remove_account" comment="open a website to start the deletion of an AnkiWeb account">Odstrániť účet</string>
     <!-- Instant Note Editor -->
-    <string name="instant_card" comment="Used in the Android system context menu/share dialog to quickly create a note. This does not need to be translated literally, translate the concept of quickly adding a Cloze note with a popup. ">Instant card</string>
+    <string name="instant_card" comment="Used in the Android system context menu/share dialog to quickly create a note. This does not need to be translated literally, translate the concept of quickly adding a Cloze note with a popup. ">Rýchla kartička</string>
     <!-- Multiple profile -->
-    <string name="add_profile">Add profile</string>
+    <string name="add_profile">Pridať profil</string>
 </resources>

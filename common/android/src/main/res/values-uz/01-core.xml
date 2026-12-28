@@ -41,12 +41,12 @@
     <string name="no_cards_placeholder_description" comment="Text shown the first time AnkiDroid is opened, to explain what should be their first action.">Karta qöşiş uçun “+” tugmasini bosing</string>
     <!-- Reviewer -->
     <plurals name="reviewer_window_title" comment="Header of the reviewer, telling the users how many minutes remains before they have seen all cards.">
-        <item quantity="one">%d daqiqa qoldi</item>
-        <item quantity="other">%d daqiqa qoldi</item>
+        <item quantity="one">%d minut qoldi</item>
+        <item quantity="other">%d minut qoldi</item>
     </plurals>
     <plurals name="reviewer_window_title_hours_new" comment="Header of the reviewer, telling the users how many minutes remains before they have seen all cards. The second parameter is the number of minutes.">
-        <item quantity="one">%1$d soat %2$d daqiqa qoldi</item>
-        <item quantity="other">%1$d soat %2$d daqiqa qoldi</item>
+        <item quantity="one">%1$d soat %2$d minut qoldi</item>
+        <item quantity="other">%1$d soat %2$d minut qoldi</item>
     </plurals>
     <plurals name="reviewer_window_title_days_new" comment="Header of the reviewer, telling the users how many minutes remains before they have seen all cards. The second parameter is the number of hours.">
         <item quantity="one">%1$d kun %2$d soat qoldi</item>
@@ -80,14 +80,14 @@
     <string name="menu_unmark_note">Qayddan belgini olib taşlaş</string>
     <string name="menu_enable_voice_playback" maxLength="28">Ovoz ijrosini yoqiş</string>
     <string name="menu_disable_voice_playback">Ovoz ijrosini öçiriş</string>
-    <string name="menu_create_backup" maxLength="28">Zaxira yaratiş</string>
+    <string name="menu_create_backup" maxLength="28">Zaxira nusxasini yaratiş</string>
     <string name="new_dynamic_deck">Filtrlangan dasta yaratiş</string>
     <string name="directory_inaccessible">AnkiDroid katalogiga kiriş imkonsiz</string>
     <!--This is shown when AnkiDroid starts up with no storage permissions.
     The user is taken to the "App Info" screen, and needs to click "Permissions" and
     grant AnkiDroid the \'Storage\' permission. This needs to be a fairly generic message as implementations
     of the permissions/app info screen will differ between devices. -->
-    <string name="startup_no_storage_permission">Iltimos davom etiş uçun AnkiDroid ga \'Saqlaş\' ruxsatini bering</string>
+    <string name="startup_no_storage_permission">Iltimos, davom etiş uçun AnkiDroidʼga “Içki xotira” ruxsatini bering</string>
     <string name="rebuild_filtered_deck">Filtrlangan dasta qayta qurilmoqda&#8230;</string>
     <string name="empty_cram_label" maxLength="28">Böş</string>
     <string name="create_subdeck">Içki dasta yaratiş</string>

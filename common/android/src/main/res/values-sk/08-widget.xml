@@ -44,22 +44,22 @@
         <item quantity="other">zostáva %d minút</item>
     </plurals>
     <string name="widget_add_note_button">Pridať novú poznámku AnkiDroid</string>
-    <string name="deck_picker_widget_description" comment="Title of the Deck Picker Widget. Displayed to the user in Android\'s Widget Selection menu">Deck Picker</string>
-    <string name="card_analysis_extra_widget_description">Card Analysis</string>
+    <string name="deck_picker_widget_description" comment="Title of the Deck Picker Widget. Displayed to the user in Android\'s Widget Selection menu">Zoznam balíčkov</string>
+    <string name="card_analysis_extra_widget_description">Analýza kartičiek</string>
     <!-- Strings to explain usage in Deck Picker and Card Analysis Widget Configuration screen -->
-    <string name="select_decks_title" comment="Title for Deck Selection Dialog">Select decks</string>
-    <string name="select_deck_title" comment="Title for Deck Selection Dialog">Select a deck</string>
-    <string name="no_selected_deck_placeholder_title" comment="Placeholder title when no decks are selected">Select decks to display in the widget. Select decks with the + icon.</string>
-    <string name="deck_removed_from_widget" comment="Snackbar when deck is removed from widget">Deck removed</string>
-    <string name="deck_already_selected_message" comment="Snackbar when user try to select the same deck again">This deck is already selected</string>
+    <string name="select_decks_title" comment="Title for Deck Selection Dialog">Vybrať balíčky</string>
+    <string name="select_deck_title" comment="Title for Deck Selection Dialog">Vybrať balíček</string>
+    <string name="no_selected_deck_placeholder_title" comment="Placeholder title when no decks are selected">Vyberte balíčky, ktoré sa majú zobraziť vo widgete. Balíčky pridáte ikonou +.</string>
+    <string name="deck_removed_from_widget" comment="Snackbar when deck is removed from widget">Balíček bol odstránený</string>
+    <string name="deck_already_selected_message" comment="Snackbar when user try to select the same deck again">Tento balíček je už vybraný</string>
     <plurals name="deck_limit_reached">
-        <item quantity="one" comment="Consider keeping the unbreakable space after the digit">You can select up to %d deck.</item>
-        <item quantity="few">You can select up to %d decks.</item>
-        <item quantity="many">You can select up to %d decks.</item>
-        <item quantity="other" comment="Consider keeping the unbreakable space after the digit">You can select up to %d decks.</item>
+        <item quantity="one" comment="Consider keeping the unbreakable space after the digit">Môžete vybrať najviac %d balíček.</item>
+        <item quantity="few">Môžete vybrať najviac %d balíčky.</item>
+        <item quantity="many">Môžete vybrať najviac %d balíčkov.</item>
+        <item quantity="other" comment="Consider keeping the unbreakable space after the digit">Môžete vybrať najviac %d balíčkov.</item>
     </plurals>
-    <string name="empty_widget_state" comment="To denote the widget is empty">Missing deck. Tap to reconfigure.</string>
-    <string name="empty_collection_state_in_widget" comment="To denote the collection is empty">Collection is empty, use app to add decks then reconfigure</string>
-    <string name="empty_widget_state_short" comment="Shown instead of empty_widget_state (“Missing deck. Tap to reconfigure.”) when the widget is too small for it, so it must be shorter">Tap to pick a deck</string>
-    <string name="empty_collection_state_in_widget_short" comment="Shown instead of empty_collection_state_in_widget (“Collection is empty&#8230;”) when the widget is too small for it, so it must be shorter">No decks yet</string>
+    <string name="empty_widget_state" comment="To denote the widget is empty">Chýba balíček. Ťuknutím ho znova nastavíte.</string>
+    <string name="empty_collection_state_in_widget" comment="To denote the collection is empty">Zbierka je prázdna. Pridajte balíčky v aplikácii a potom widget znova nastavte</string>
+    <string name="empty_widget_state_short" comment="Shown instead of empty_widget_state (“Missing deck. Tap to reconfigure.”) when the widget is too small for it, so it must be shorter">Ťuknutím vyberte balíček</string>
+    <string name="empty_collection_state_in_widget_short" comment="Shown instead of empty_collection_state_in_widget (“Collection is empty&#8230;”) when the widget is too small for it, so it must be shorter">Zatiaľ žiadne balíčky</string>
 </resources>

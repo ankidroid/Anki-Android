@@ -23,7 +23,7 @@
   ~ SPDX-FileCopyrightText: Copyright (c) 2010 Norbert Nagold <norbert.nagold@gmail.com>
   -->
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <string name="check_db_warning">Cela peut prendre beaucoup de temps. Continuer?</string>
+    <string name="check_db_warning">Cela peut prendre un certain temps. Voulez-vous continuer ?</string>
     <string name="delete_deck_title">Supprimer le paquet ?</string>
     <plurals name="delete_deck_message">
         <item quantity="one">Supprimer toutes les cartes dans %1$s? Elle contient %2$d carte</item>
@@ -45,11 +45,11 @@
     <string name="repair_deck_dialog">Voulez-vous vraiment essayer de réparer la base de données ?\n\nAvant de commencer, une copie sera créée dans le sous-dossier « %s ».</string>
     <string name="intent_aedict_empty">La catégorie « default » est vide</string>
     <string name="intent_aedict_category">Pour ajouter des cartes à AnkiDroid, enlevez toutes les catégories du Bloc-notes, ou créez une catégorie « default »</string>
-    <string name="custom_study_extend_limits_title">Extend daily limits</string>
-    <string name="custom_study_increase">Increase</string>
+    <string name="custom_study_extend_limits_title">Allonger les limites quotidiennes</string>
+    <string name="custom_study_increase">Augmenter</string>
     <string name="custom_study_forgotten">Revoir les cartes oubliées dans les x derniers jours :</string>
     <string name="custom_study_ahead_description">Revoir les cartes dues dans le prochain :</string>
-    <string name="custom_study_preview">Preview new cards added in the last:</string>
+    <string name="custom_study_preview">Afficher les nouvelles cartes ajoutées au cours de la période :</string>
     <string name="custom_study_tags">Sélectionnez x cartes du paquet :</string>
     <string name="storage_full_title">Stockage plein</string>
     <string name="storage_almost_full_title">Il n\'y a presque plus d\'espace libre</string>
@@ -78,7 +78,7 @@
     <string name="dialog_positive_overwrite">Écraser</string>
     <string name="dialog_positive_repair">Réparer</string>
     <string name="dialog_positive_replace">Remplacer</string>
-    <string name="sync_clock_off_with_current_time">%1$s\n\nCorrect the date and time, or enable automatic date and time, then sync again.\n\nYour device’s current time is: %2$s</string>
+    <string name="sync_clock_off_with_current_time">%1$s\n\nCorriger la date et l’heure ou activer la date et l’heure automatiques, puis relancer la synchronisation.\n\nL’heure actuelle de votre appareil est : %2$s</string>
     <string name="dialog_collection_path_not_dir">Le chemin indiqué ne mène pas à un répertoire valide</string>
     <string name="dialog_invalid_custom_certificate">Le texte fourni ne correspond pas à un certificat X509 encodé en PEM valide</string>
     <string name="dialog_invalid_custom_certificate_title">Erreur lors de l’analyse du certificat</string>
@@ -87,7 +87,7 @@
     <string name="check_media_warning">Cela peut prendre beaucoup de temps avec les grandes collections de médias. Continuer?</string>
     <string name="check_media_message">Vérification des médias&#8230;</string>
     <string name="check_media_adding_missing_tag">Ajout d\'étiquettes&#8230;</string>
-    <string name="check_media_tags_added">Tags added</string>
+    <string name="check_media_tags_added">Étiquettes ajoutées</string>
     <string name="delete_media_message">Suppression du média&#8230;</string>
     <string name="delete_media_result_title">Résultat de la suppression</string>
     <plurals name="delete_media_result_message">
@@ -117,7 +117,7 @@
     <!-- Deck Options -->
     <!-- Database Errors-->
     <string name="database_locked_title">Base de données verrouillée</string>
-    <string name="database_locked_summary_new" comment="%s is the name of the \'AnkiDroid directory\' setting">Another AnkiDroid app is using this collection. It may conflict even when it is not visibly running.\n\nTo keep using both apps, change the ‘%s’ in one app\'s Advanced settings.\n\nTo use this app now, force-stop the conflicting app.</string>
+    <string name="database_locked_summary_new" comment="%s is the name of the \'AnkiDroid directory\' setting">Une autre application AnkiDroid utilise cette collection. Elle peut entrer en conflit même lorsqu’elle n’est pas clairement en cours d’exécution.\n\nPour continuer à utiliser ces deux applications, modifiez le ‘%s’ dans les paramètres avancés d’une des applications.\n\nPour utiliser cette application maintenant, forcez l’arrêt de l\'application qui crée le conflit.</string>
     <string name="incompatible_database_version_title">Version de la base de données incompatible</string>
     <string name="incompatible_database_version_summary">La base de données est une version plus avancée que la version avec laquelle AnkiDroid peut fonctionner. Mettre à jour AnkiDroid ou rétrograder la base de données pour l\'ouvrir\n\nVersion prise en charge : %1$d\nVersion de la base de données : %2$d\n\nLes options de restauration suivantes écraseront votre collection actuelle, éventuellement avec une version compatible de la base de données :</string>
     <!-- Deck Picker Background-->
@@ -139,7 +139,7 @@
     <!-- Locale Selection Dialog -->
     <string name="locale_selection_dialog_title_new">Définir la langue</string>
     <string name="locale_selection_dialog_summary">Certains claviers multilingues, comme GBoard, prennent en charge le changement de langue lors de l\'édition du texte\n\nVeuillez demander la fonctionnalité « setImeHintLocales » du fabricant de votre clavier si votre clavier ne change pas de langue.</string>
-    <string name="locale_selection_dialog_unknown_language" comment="Used for the locales whose name is not displayed when selected and placeholder is language tag">Unknown language [%1$s]</string>
+    <string name="locale_selection_dialog_unknown_language" comment="Used for the locales whose name is not displayed when selected and placeholder is language tag">Langue inconnue [%1$s]</string>
     <!-- Help Dialog -->
     <string name="help_title_using_ankidroid">Utilisation d\'AnkiDroid</string>
     <string name="help_item_ankidroid_manual">Manuel AnkiDroid</string>
@@ -226,11 +226,11 @@
     <string name="change_cloze_mode">Changer le mode texte à trous</string>
     <!-- Outdated WebView dialog -->
     <string name="webview_update_message">La WebView du système est obsolète. Certaines fonctionnalités ne fonctionneront pas correctement. Veuillez la mettre à jour.\n\nVersion installée : %1$d\nVersion minimale requise : %2$d</string>
-    <string name="webview_unsupported_message">Your WebView is incompatible with AnkiDroid. Some features won’t work correctly. Please update it.</string>
+    <string name="webview_unsupported_message">Votre WebView n’est pas compatible avec AnkiDroid. Certaines fonctionnalités ne fonctionneront pas correctement. Veuillez le mettre à jour.</string>
     <string name="compress">Compresser</string>
     <!-- Tts playback error dialog -->
-    <string name="tts_no_engine_title">No text-to-speech engine installed</string>
-    <string name="tts_no_engine_message">Install an app that provides a text-to-speech engine for your device.</string>
+    <string name="tts_no_engine_title">Aucun moteur de synthèse vocale n’est installé.</string>
+    <string name="tts_no_engine_message">Installez une application qui fournit un moteur de synthèse vocale à votre appareil.</string>
     <string name="tts_error_dialog_title">Langue non prise en charge</string>
     <string name="tts_error_dialog_reason_text">Le moteur de synthèse vocale <b>%1$s</b> ne prend pas en charge la langue suivante : <b>%2$s</b></string>
     <string name="tts_error_dialog_change_button_text">Changer le moteur</string>
@@ -267,14 +267,14 @@
     <string name="change_note_type_from" comment="Label indicating the original note type before changing it">Depuis</string>
     <string name="change_note_type_to" comment="Label indicating the new note type to change to">Vers</string>
     <!-- Add and rename profile dialogs -->
-    <string name="rename_profile" comment="Title of the dialog where the user renames a profile">Rename profile</string>
+    <string name="rename_profile" comment="Title of the dialog where the user renames a profile">Renommer le profil</string>
     <string name="profile_name" comment="Label of the text field where the user types the name of a new profile">Nom du profil</string>
     <string name="profile_name_empty_error" comment="Error shown when the user leaves the profile name empty">Le nom du profil ne peut pas être vide</string>
     <string name="profile_name_too_long_error" comment="Error shown when a profile name exceeds the maximum length. %1$d is the maximum number of characters">Le nom du profil doit compter  %1$d caractères ou moins.</string>
     <!-- Switch profile dialogs -->
-    <string name="switch_profile_title" comment="Title of the dialog that confirms switching to another profile. %1$s is the profile name">Switch to “%1$s”?</string>
-    <string name="switch_profile_message" comment="Message of the dialog that confirms switching to another profile. %1$s is the app name: \'AnkiDroid\'">%1$s will restart to open this profile.</string>
-    <string name="switch_profile_confirm" comment="Button that confirms switching to another profile">Switch</string>
-    <string name="switch_profile_blocked" comment="Shown when the user tries to switch profiles while a sync or backup is running. %1$s is the app name: \'AnkiDroid\'">%1$s is syncing or backing up. Try again when it finishes.</string>
-    <string name="switch_profile_failed" comment="Shown when AnkiDroid could not switch to another profile. %1$s is the profile name">Couldn’t switch to “%1$s”. Try again.</string>
+    <string name="switch_profile_title" comment="Title of the dialog that confirms switching to another profile. %1$s is the profile name">Passer à « %1$s » ?</string>
+    <string name="switch_profile_message" comment="Message of the dialog that confirms switching to another profile. %1$s is the app name: \'AnkiDroid\'">%1$s va redémarrer pour ouvrir ce profil.</string>
+    <string name="switch_profile_confirm" comment="Button that confirms switching to another profile">Changer</string>
+    <string name="switch_profile_blocked" comment="Shown when the user tries to switch profiles while a sync or backup is running. %1$s is the app name: \'AnkiDroid\'">%1$s est en cours de synchronisation ou de sauvegarde. Réessayez une fois cette opération terminée.</string>
+    <string name="switch_profile_failed" comment="Shown when AnkiDroid could not switch to another profile. %1$s is the profile name">Impossible de passer à « %1$s ». Réessayez.</string>
 </resources>
