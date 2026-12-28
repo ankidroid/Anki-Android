@@ -34,6 +34,23 @@ open class TtsVoice(
         return out
     }
 
+    /**
+     * The one name which identifies this voice exactly, where [name] need not: a subclass may
+     * expose a [name] that another voice also answers to.
+     *
+     * [TtsPlayer.voiceForTag] looks for this before [matches], so a voice which merely answers
+     * to a spelling cannot take precedence over the voice that spelling identifies.
+     */
+    open val canonicalName: String get() = name
+
+    /**
+     * Whether a `voices=` entry in a template refers to this voice at all: either of its names.
+     *
+     * A subclass which exposes a [name] differing from its [canonicalName] keeps working with
+     * templates written against either of them.
+     */
+    open fun matches(requestedVoice: String): Boolean = requestedVoice == name || requestedVoice == canonicalName
+
     open fun unavailable(): Boolean = false
 }
 
@@ -82,10 +99,14 @@ abstract class TtsPlayer : Closeable {
 
         // any requested voices match?
         for (requestedVoice in tag.voices) {
-            for (avail in availVoices) {
-                if (avail.name == requestedVoice && avail.lang == tag.lang) {
-                    return TtsVoiceMatch(voice = avail, rank = rank)
-                }
+            // A voice may accept a spelling which is another voice's own name, so look for the
+            // voice that owns the name first: otherwise list order decides, and a template
+            // naming one voice could start selecting another.
+            val match =
+                availVoices.firstOrNull { it.lang == tag.lang && it.canonicalName == requestedVoice }
+                    ?: availVoices.firstOrNull { it.lang == tag.lang && it.matches(requestedVoice) }
+            if (match != null) {
+                return TtsVoiceMatch(voice = match, rank = rank)
             }
             rank -= 1
         }
