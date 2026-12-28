@@ -230,6 +230,7 @@ android {
         named("release") {
             isTestCoverageEnabled = testReleaseBuild
             isMinifyEnabled = System.getenv("MINIFY_ENABLED").let { if (!it.isNullOrEmpty()) it != "false" else true }
+            isShrinkResources = isMinifyEnabled
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             testProguardFile("proguard-test-rules.pro")
             splits.abi.isUniversalApk = universalApkEnabled // Build universal APK for release with `-Duniversal-apk=true`
