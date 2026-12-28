@@ -33,6 +33,7 @@ class TemplatePreviewerFragment :
         view: View,
         savedInstanceState: Bundle?,
     ) {
+        super.onViewCreated(view, savedInstanceState)
         // binding must be set before super.onViewCreated
         // as super.onViewCreated depends on webViewLayout, which depends on the binding
         binding = FragmentTemplatePreviewerBinding.bind(view)
