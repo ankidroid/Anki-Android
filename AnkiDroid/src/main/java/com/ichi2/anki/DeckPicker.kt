@@ -1660,6 +1660,8 @@ open class DeckPicker :
         } else {
             selectNavigationItem(R.id.nav_decks)
             updateDeckList()
+            // A full sync reopens the collection while the Browse tab may be on screen.
+            refreshBrowserIfCollectionReplaced()
             title = resources.getString(R.string.app_name)
         }
         // Update sync status (if we've come back from a screen)
@@ -2651,6 +2653,7 @@ open class DeckPicker :
             withCol { }
             invalidateOptionsMenu()
             updateDeckList()
+            refreshBrowserIfCollectionReplaced()
             importColpkgListener?.onImportColpkg(colpkgPath)
         }
     }
