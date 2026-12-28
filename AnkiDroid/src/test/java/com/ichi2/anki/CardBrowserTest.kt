@@ -136,6 +136,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowDialog
 import timber.log.Timber
 import java.io.File
 import java.text.SimpleDateFormat
@@ -1940,6 +1941,30 @@ class CardBrowserTest : RobolectricTest() {
                 fragment?.getFieldForTest(0)?.fieldText,
                 equalTo("replaced"),
             )
+        }
+
+    @Test // Issue 23784
+    fun `results after an empty search keep the edited note in the pane`() =
+        withBrowser(noteCount = 2, fragmented = true) {
+            clickRowAtPosition(1)
+            advanceRobolectricLooper()
+            val editedRow = viewModel.cards[1]
+            assertThat("the tapped row is in the pane", viewModel.paneRow, equalTo(editedRow))
+            assertNotNull(fragment, "note editor fragment").editFieldAt(1)!!.setText("edited")
+
+            searchCards("nid:1")
+            advanceRobolectricLooper()
+            assertThat("the empty search hides the pane", viewModel.paneRow, nullValue())
+
+            searchCards("deck:Default")
+            advanceRobolectricLooper()
+
+            assertThat(
+                "no save changes prompt",
+                ShadowDialog.getLatestDialog()?.isShowing == true,
+                equalTo(false),
+            )
+            assertThat("the edited note stays in the pane", viewModel.paneRow, equalTo(editedRow))
         }
 
     @Test
