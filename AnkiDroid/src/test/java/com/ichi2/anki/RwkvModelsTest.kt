@@ -2,16 +2,18 @@
 
 package com.ichi2.anki
 
+import androidx.core.net.toUri
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import anki.deck_config.DeckConfig
 import anki.deck_config.DeckConfigsForUpdate
 import com.google.protobuf.ByteString
+import com.ichi2.anki.RwkvModels.ImportError
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import kotlin.test.assertEquals
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @RunWith(AndroidJUnit4::class)
@@ -20,12 +22,25 @@ class RwkvModelsTest {
     val temp = TemporaryFolder()
 
     @Test
+    fun `import rejects non-content URIs before opening them`() {
+        val result = RwkvModels.importModel(ApplicationProvider.getApplicationContext(), "file:///weights.f32.bin".toUri())
+        assertEquals(ImportError.UNREADABLE, result)
+    }
+
+    @Test
     fun `truncated oversized and wrong models cannot replace an installed file`() {
         val existing = temp.newFile(RwkvModels.Model.CURVE.fileName)
         existing.writeText("previous file")
-        for (size in listOf(0, 100, 1_354_625, 1_354_626)) {
+        val cases =
+            listOf(
+                0 to ImportError.WRONG_SIZE,
+                1_351_553 to ImportError.WRONG_SIZE, // SM113
+                1_354_625 to ImportError.WRONG_CHECKSUM,
+                1_354_626 to ImportError.WRONG_SIZE,
+            )
+        for ((size, expected) in cases) {
             val input = ByteArray(size).inputStream()
-            assertNull(RwkvModels.install(input, temp.root))
+            assertEquals(expected, RwkvModels.install(input, temp.root))
             assertEquals("previous file", existing.readText())
             assertEquals(listOf(existing), temp.root.listFiles()?.toList())
         }
@@ -34,7 +49,7 @@ class RwkvModelsTest {
     @Test
     fun `an unbounded provider is read only up to the expected size plus one byte`() {
         val input = ByteArray(2_000_000).inputStream()
-        assertNull(RwkvModels.identify(input))
+        assertEquals(ImportError.WRONG_SIZE, RwkvModels.identify(input))
         assertEquals(2_000_000 - 1_354_626, input.available())
     }
 

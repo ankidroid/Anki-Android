@@ -5,7 +5,6 @@ package com.ichi2.anki.pages
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
-import android.view.MenuItem
 import android.view.View
 import android.webkit.JavascriptInterface
 import android.webkit.WebResourceRequest
@@ -19,6 +18,7 @@ import anki.collection.OpChanges
 import anki.deck_config.UpdateDeckConfigsMode
 import anki.deck_config.UpdateDeckConfigsRequest
 import com.google.android.material.appbar.MaterialToolbar
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.ichi2.anki.BuildConfig
 import com.ichi2.anki.CollectionManager.TR
 import com.ichi2.anki.CollectionManager.withCol
@@ -26,6 +26,7 @@ import com.ichi2.anki.CommonString
 import com.ichi2.anki.ProgressContext
 import com.ichi2.anki.R
 import com.ichi2.anki.RwkvModels
+import com.ichi2.anki.RwkvModels.ImportError
 import com.ichi2.anki.SingleFragmentActivity
 import com.ichi2.anki.common.annotations.NeedsTest
 import com.ichi2.anki.common.crashreporting.CrashReportService
@@ -36,6 +37,8 @@ import com.ichi2.anki.libanki.updateDeckConfigsRaw
 import com.ichi2.anki.observability.undoableOp
 import com.ichi2.anki.settings.Prefs
 import com.ichi2.anki.withProgress
+import com.ichi2.utils.positiveButton
+import com.ichi2.utils.show
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -53,25 +56,46 @@ class DeckOptions : PageFragment() {
         val deckId = requireArguments().getLong(ARG_DECK_ID)
         "deck-options/$deckId"
     }
-    private val rwkvActionId = View.generateViewId()
     private val rwkvPicker =
         registerForActivityResult(OpenMultipleDocuments()) { files ->
             if (files.isEmpty()) return@registerForActivityResult
             val context = requireContext().applicationContext
+            if (files.size > RwkvModels.Model.entries.size) {
+                showThemedToast(context, getString(R.string.rwkv_import_too_many), false)
+                return@registerForActivityResult
+            }
             launchCatchingTask {
-                val imported =
-                    withContext(Dispatchers.IO) {
-                        files.size <= 2 && files.map { RwkvModels.importModel(context, it) }.all { it != null }
-                    }
+                val results = withContext(Dispatchers.IO) { files.map { RwkvModels.importModel(context, it) } }
+                val mask = rwkvModelMask(context)
                 if (view == null) return@launchCatchingTask
-                if (!imported) showThemedToast(context, getString(R.string.rwkv_import_error), false)
-                val mask = rwkvModelMask()
                 webViewLayout.evaluateJavascript("globalThis.updateRwkvModels?.($mask)") {}
+                showRwkvImportErrors(results)
             }
         }
 
-    private suspend fun rwkvModelMask(): Int {
-        val context = requireContext().applicationContext
+    private fun showRwkvImportErrors(results: List<RwkvModels.ImportResult>) {
+        val errors =
+            results.mapIndexedNotNull { index, result ->
+                val message =
+                    when (result) {
+                        is RwkvModels.Model -> return@mapIndexedNotNull null
+                        ImportError.WRONG_SIZE -> R.string.rwkv_import_size
+                        ImportError.WRONG_CHECKSUM -> R.string.rwkv_import_checksum
+                        ImportError.UNREADABLE -> R.string.rwkv_import_unreadable
+                        ImportError.ACCESS_DENIED -> R.string.rwkv_import_denied
+                        ImportError.IO_ERROR -> R.string.rwkv_import_io
+                    }
+                if (results.size == 1) getString(message) else getString(R.string.rwkv_import_file_error, index + 1, getString(message))
+            }
+        if (errors.isEmpty()) return
+        MaterialAlertDialogBuilder(requireContext()).show {
+            setTitle(R.string.rwkv_import_error)
+            setMessage(errors.joinToString("\n\n"))
+            positiveButton(android.R.string.ok)
+        }
+    }
+
+    private suspend fun rwkvModelMask(context: Context): Int {
         val models = withContext(Dispatchers.IO) { RwkvModels.installed(context) }
         return (if (RwkvModels.Model.CURVE in models) 1 else 0) or (if (RwkvModels.Model.INSTANT in models) 2 else 0)
     }
@@ -96,16 +120,13 @@ class DeckOptions : PageFragment() {
             }
         launchCatchingTask {
             val resources = requireContext().resources
-            val mask = rwkvModelMask()
+            val mask = rwkvModelMask(requireContext().applicationContext)
             val script =
                 withContext(Dispatchers.IO) {
                     resources.openRawResource(R.raw.rwkv_options).bufferedReader().use { it.readText() }
                 }
             if (view == null) return@launchCatchingTask
-            webViewLayout.evaluateJavascript("$script\naddRwkvOptions($labels, $mask)") {
-                val toolbar = view?.findViewById<MaterialToolbar>(R.id.toolbar)
-                toolbar?.menu?.findItem(rwkvActionId)?.isVisible = true
-            }
+            webViewLayout.evaluateJavascript("$script\naddRwkvOptions($labels, $mask)") {}
         }
     }
 
@@ -223,16 +244,6 @@ class DeckOptions : PageFragment() {
     ) {
         pageLoadingIndicator.isVisible = true
         super.onViewCreated(view, savedInstanceState)
-        if (BuildConfig.RWKV_BACKEND) {
-            view.findViewById<MaterialToolbar>(R.id.toolbar).menu.add(0, rwkvActionId, 0, R.string.rwkv_title).apply {
-                isVisible = false
-                setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
-                setOnMenuItemClickListener {
-                    webViewLayout.evaluateJavascript("document.getElementById('rwkv')?.scrollIntoView()") {}
-                    true
-                }
-            }
-        }
         launchCatchingTask {
             val deckName = withCol { decks.name(deckId, default = true) }
             view.findViewById<MaterialToolbar>(R.id.toolbar).title = deckName

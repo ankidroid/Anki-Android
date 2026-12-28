@@ -2,11 +2,22 @@
 
 This draft lets an Android user choose the Small RWKV models per preset. Use a disposable collection while this is under review.
 
+## Get the Small models
+
+Read the [weights notice](https://github.com/JSchoreels/anki/blob/bf527905c4cbbcbebebe832659f7501b20915845/qt/aqt/rwkv_inference/WEIGHTS-NOTICE.md) first. If you have permission to use the models, download the files you need on your phone, or copy them to **Downloads** from a computer. No Desktop installation is required.
+
+| Model | Download | SHA-256 |
+| --- | --- | --- |
+| Curve | [SM195TH](https://raw.githubusercontent.com/JSchoreels/anki/bf527905c4cbbcbebebe832659f7501b20915845/qt/aqt/rwkv_inference/sm195th/weights.f32.bin) | `7e832af0b20c6bc18cccd99076f401af4d46c09b0300eb34fb2878a1d1fe56bf` |
+| Instant | [SM205SIO](https://raw.githubusercontent.com/JSchoreels/anki/bf527905c4cbbcbebebe832659f7501b20915845/qt/aqt/rwkv_inference/sm205sio/weights.f32.bin) | `0980d80fc5df4b29c60fe03c15bca6b99f0f234b89b2c399cff679313e1dfd0a` |
+
+Both downloads are named `weights.f32.bin` and are 1,354,625 bytes each. Rename the first file before downloading the second if your browser would overwrite it. AnkiDroid checks the contents, so renaming is safe. Other releases such as SM113 use the same filename but will fail the size or checksum check.
+
 ## Try it on Android
 
 1. Long-press a deck and open **Deck options**. Enable **FSRS**. The target is the usual desired retention, including the deck override when present.
-2. Tap **RWKV** on the toolbar. This jumps to the RWKV section under **Add-ons**.
-3. Choose **Import Small models** and select one or both authorized `weights.f32.bin` files with the Android document picker. Curve uses SM195TH and Instant uses SM205SIO. You can import the files separately even if they have the same name.
+2. Scroll down to **RWKV** under **Add-ons**.
+3. Tap **Import Small models** and select one or both downloaded files. Check the installed models in the RWKV section. If one import fails, you can retry it separately.
 4. Choose a mode and tap **Save**. Back and Discard cancel preset edits. Files you imported stay on the device.
 5. Study normally. Choose **Off** and save to return to standard scheduling. This keeps intervals and review history already written.
 
@@ -17,7 +28,7 @@ This draft lets an Android user choose the Small RWKV models per preset. Use a d
 | Instant with FSRS intervals | Small Instant | Built-in FSRS-6 |
 | Instant with Curve intervals | Small Instant | Small Curve |
 
-The picker streams at most the expected size plus one byte per file. The app identifies the model by SHA-256 and installs a verified file by renaming it in private, no-backup storage. Neither the APK nor this repository includes trained weights. See the [model notice](https://github.com/JSchoreels/anki/blob/bf527905c4cbbcbebebe832659f7501b20915845/qt/aqt/rwkv_inference/WEIGHTS-NOTICE.md) before obtaining or using them.
+The picker streams at most the expected size plus one byte per file. The app identifies the model by SHA-256 and installs a verified file by renaming it in private, no-backup storage. Neither the APK nor this repository includes trained weights.
 
 The [Deck Options extension](../../AnkiDroid/src/main/res/raw/rwkv_options.js) reads and writes the current preset's `jschoreels.rwkv` object through Anki's `auxData()` store. It preserves unrelated options and uses the page's normal save, discard and undo handling. Only preset settings travel with the collection. Models, file paths and Desktop profile settings stay local. When a preset arrives without all required models, the whole preset uses standard scheduling until the files are installed. The deck picker warns at startup and the options page shows which model is missing. Import it and save.
 
