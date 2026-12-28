@@ -91,6 +91,7 @@ import com.ichi2.widget.cardanalysis.CardAnalysisWidget
 import com.ichi2.widget.deckpicker.DeckPickerWidget
 import com.ichi2.widget.restoreRecurringAlarms
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import timber.log.Timber
 import timber.log.Timber.DebugTree
@@ -107,6 +108,9 @@ open class AnkiDroidApp :
     private val startupErrors = StartupErrors()
 
     private var appLifecycleObserver: AppLifecycleObserver? = null
+
+    @set:VisibleForTesting
+    var startupDayRolloverJob: Job? = null
 
     @LegacyNotifications("The widget triggers notifications by posting null to this, but we plan to stop relying on the widget")
     private val notifications = MutableLiveData<Void?>()
@@ -577,7 +581,7 @@ open class AnkiDroidApp :
     private fun setupDayRollover() =
         setup("setupDayRollover") {
             DayRolloverHandler.listenForRolloverEvents(this)
-            DayRolloverAlarm.scheduleNext(this)
+            startupDayRolloverJob = DayRolloverAlarm.scheduleNext(this)
         }
 
     private fun setupRecurringAlarms() {
