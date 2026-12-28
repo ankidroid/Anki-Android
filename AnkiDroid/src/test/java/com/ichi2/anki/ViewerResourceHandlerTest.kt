@@ -31,6 +31,15 @@ class ViewerResourceHandlerTest : RobolectricTest() {
     }
 
     @Test
+    fun `media file with mismatched case is served`() {
+        File(mediaDir, "com_summarize_tangen.png").writeText("image")
+
+        val response = ViewerResourceHandler(targetContext).shouldInterceptRequest(request("/com_summarize_Tangen.png"))
+
+        assertEquals("image", assertNotNull(response).data.reader().readText())
+    }
+
+    @Test
     fun `path traversal outside the media directory is blocked`() {
         File(mediaDir.parentFile, "outside.txt").writeText("secret")
 
