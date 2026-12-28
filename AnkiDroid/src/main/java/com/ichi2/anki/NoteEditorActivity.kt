@@ -27,6 +27,7 @@ import com.ichi2.anki.libanki.Collection
 import com.ichi2.anki.noteeditor.NoteEditorFragmentDelegate
 import com.ichi2.anki.previewer.TemplatePreviewerArguments
 import com.ichi2.anki.previewer.TemplatePreviewerFragment
+import com.ichi2.anki.previewer.TemplatePreviewerState
 import com.ichi2.anki.settings.enums.DayTheme
 import com.ichi2.anki.settings.uiConfigPrefs
 import com.ichi2.anki.snackbar.BaseSnackbarBuilderProvider
@@ -38,6 +39,7 @@ import com.ichi2.anki.utils.ext.doOnTabSelected
 import com.ichi2.themes.Themes
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import timber.log.Timber
 import kotlin.time.Duration.Companion.milliseconds
 import com.ichi2.anki.common.android.R as CommonR
@@ -360,14 +362,17 @@ class NoteEditorActivity :
      * @param tabLayout The tab layout to configure
      */
     private suspend fun TemplatePreviewerFragment.setupTabs(tabLayout: TabLayout) {
+        val state = viewModel.state.first { it != TemplatePreviewerState.Loading }
+        if (state == TemplatePreviewerState.Unavailable) return
+
         tabLayout.removeAllTabs()
 
-        val cardsWithEmptyFronts = viewModel.cardsWithEmptyFronts?.await()
+        val cardsWithEmptyFronts = viewModel.cardsWithEmptyFronts.await()
         val templateNames = viewModel.getTemplateNames()
 
         for ((index, templateName) in templateNames.withIndex()) {
             val tabTitle =
-                if (cardsWithEmptyFronts?.get(index) == true) {
+                if (cardsWithEmptyFronts[index]) {
                     getString(CommonString.card_previewer_empty_front_indicator, templateName)
                 } else {
                     templateName

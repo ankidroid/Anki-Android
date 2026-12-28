@@ -2,11 +2,10 @@
 
 package com.ichi2.anki.previewer
 
-import android.os.Bundle
 import android.os.Parcelable
 import androidx.annotation.CheckResult
-import androidx.core.os.BundleCompat
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.viewModelScope
 import com.ichi2.anki.CollectionManager
 import com.ichi2.anki.CollectionManager.withCol
 import com.ichi2.anki.NotetypeFile
@@ -24,18 +23,27 @@ import com.ichi2.anki.reviewer.CardSide
 import com.ichi2.anki.utils.ext.require
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.parcelize.Parcelize
 import org.intellij.lang.annotations.Language
 import org.jetbrains.annotations.VisibleForTesting
+import org.json.JSONException
+import timber.log.Timber
 
 class TemplatePreviewerViewModel(
     savedStateHandle: SavedStateHandle,
 ) : CardViewerViewModel(savedStateHandle) {
-    private val notetype: NotetypeJson
+    private lateinit var notetype: NotetypeJson
     private val fillEmpty: Boolean
-    private val isCloze: Boolean
+    private var isCloze = false
+
+    private val _state = MutableStateFlow<TemplatePreviewerState>(TemplatePreviewerState.Loading)
+    val state: StateFlow<TemplatePreviewerState> = _state
 
     /**
      * Identifies which of the card templates or cloze deletions it corresponds to
@@ -45,30 +53,47 @@ class TemplatePreviewerViewModel(
     @VisibleForTesting
     val ordFlow: MutableStateFlow<CardOrdinal>
 
-    private val note: Deferred<Note>
-    private val templateNames: Deferred<List<String>>
-    private val clozeOrds: Deferred<List<CardOrdinal>>?
-    override var currentCard: Deferred<Card>
+    private lateinit var note: Deferred<Note>
+    private lateinit var templateNames: Deferred<List<String>>
+    private var clozeOrds: Deferred<List<CardOrdinal>>? = null
+    override lateinit var currentCard: Deferred<Card>
 
     /**
      * Ordered list of cards with empty fronts
      */
-    internal val cardsWithEmptyFronts: Deferred<List<Boolean>>?
+    internal lateinit var cardsWithEmptyFronts: Deferred<List<Boolean>>
 
     init {
         val arguments = savedStateHandle.require<TemplatePreviewerArguments>(TemplatePreviewerFragment.ARG_KEY)
-        notetype = arguments.notetype
         fillEmpty = arguments.fillEmpty
-        isCloze = notetype.isCloze
         ordFlow = MutableStateFlow(arguments.ord)
 
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val loadedNotetype = arguments.notetypeFile.getNotetypeOrNull()
+                if (loadedNotetype == null) {
+                    _state.value = TemplatePreviewerState.Unavailable
+                    return@launch
+                }
+                notetype = loadedNotetype
+                isCloze = notetype.isCloze
+                initializePreviewer(arguments)
+                _state.value = TemplatePreviewerState.Ready
+            } catch (e: JSONException) {
+                Timber.w(e, "Unable to initialize previewer from note type")
+                _state.value = TemplatePreviewerState.Unavailable
+            }
+        }
+    }
+
+    private fun initializePreviewer(arguments: TemplatePreviewerArguments) {
         note =
             asyncIO {
                 withCol {
                     if (arguments.id != 0L) {
                         Note(this, arguments.id)
                     } else {
-                        Note.fromNotetypeId(this@withCol, arguments.notetype.id)
+                        Note.fromNotetypeId(this@withCol, notetype.id)
                     }
                 }.apply {
                     fields = arguments.fields.toMutableList()
@@ -150,12 +175,14 @@ class TemplatePreviewerViewModel(
     override fun onPageFinished(isAfterRecreation: Boolean) {
         if (isAfterRecreation) {
             launchCatchingIO {
+                awaitReady()
                 // TODO: We should persist showingAnswer to SavedStateHandle
                 if (showingAnswer.value) showAnswer() else showQuestion()
             }
             return
         }
         launchCatchingIO {
+            awaitReady()
             // a cloze card is only selected after its ords are loaded
             clozeOrds?.await()
             ordFlow.collectLatest { ord ->
@@ -179,6 +206,7 @@ class TemplatePreviewerViewModel(
 
     fun toggleShowAnswer() {
         launchCatchingIO {
+            awaitReady()
             if (showingAnswer.value) {
                 showQuestion()
                 loadAndPlaySounds(CardSide.QUESTION)
@@ -190,10 +218,14 @@ class TemplatePreviewerViewModel(
     }
 
     @CheckResult
-    suspend fun getTemplateNames(): List<String> = templateNames.await()
+    suspend fun getTemplateNames(): List<String> {
+        awaitReady()
+        return templateNames.await()
+    }
 
     fun onTabSelected(position: Int) {
         launchCatchingIO {
+            awaitReady()
             val ord =
                 if (isCloze) {
                     clozeOrds!!.await()[position]
@@ -205,15 +237,18 @@ class TemplatePreviewerViewModel(
     }
 
     @CheckResult
-    suspend fun getCurrentTabIndex(): Int =
-        if (isCloze) {
+    suspend fun getCurrentTabIndex(): Int {
+        awaitReady()
+        return if (isCloze) {
             clozeOrds!!.await().indexOf(ordFlow.value)
         } else {
             ordFlow.value
         }
+    }
 
     suspend fun getSafeClozeOrd(): CardOrdinal {
-        if (clozeOrds == null) return 0
+        awaitReady()
+        val clozeOrds = clozeOrds ?: return 0
         clozeOrds.await()
         // the previewer is recreated on the same card, e.g. after an edit
         return ordFlow.value
@@ -224,6 +259,7 @@ class TemplatePreviewerViewModel(
         tags: List<String>,
     ) {
         launchCatchingIO {
+            awaitReady()
             // Update note fields and tags
             val note = note.await()
             note.fields = fields.toMutableList()
@@ -259,6 +295,12 @@ class TemplatePreviewerViewModel(
         cardMediaPlayer.autoplayAllForSide(side)
     }
 
+    private suspend fun awaitReady() {
+        check(state.first { it != TemplatePreviewerState.Loading } == TemplatePreviewerState.Ready) {
+            "Template previewer note type is unavailable"
+        }
+    }
+
     // https://github.com/ankitects/anki/blob/df70564079f53e587dc44f015c503fdf6a70924f/qt/aqt/clayout.py#L579
     override suspend fun typeAnsFilter(text: String): String =
         if (showingAnswer.value) {
@@ -279,6 +321,14 @@ class TemplatePreviewerViewModel(
     }
 }
 
+sealed interface TemplatePreviewerState {
+    data object Loading : TemplatePreviewerState
+
+    data object Ready : TemplatePreviewerState
+
+    data object Unavailable : TemplatePreviewerState
+}
+
 /**
  * @param id id of the note. Use 0 for non-created notes.
  * @param ord See [CardOrdinal]
@@ -286,28 +336,11 @@ class TemplatePreviewerViewModel(
  */
 @Parcelize
 data class TemplatePreviewerArguments(
-    private val notetypeFile: NotetypeFile,
+    internal val notetypeFile: NotetypeFile,
     val fields: List<String>,
     val tags: List<String>,
     val id: NoteId = 0,
     val ord: CardOrdinal = 0,
     val fillEmpty: Boolean = false,
     val deckId: DeckId = DEFAULT_DECK_ID,
-) : Parcelable {
-    val notetype: NotetypeJson get() = notetypeFile.getNotetype()
-
-    companion object {
-        /**
-         * Returns `true` if [bundle] holds a [TemplatePreviewerArguments]
-         * whose backing [NotetypeFile] is still readable. Use this before
-         * constructing [TemplatePreviewerViewModel] to detect when the
-         * temp file was cleaned up by the OS (e.g. after process death) so
-         * the previewer can abort instead of throwing from the constructor.
-         */
-        fun isUsable(bundle: Bundle): Boolean =
-            BundleCompat
-                .getParcelable(bundle, TemplatePreviewerFragment.ARG_KEY, TemplatePreviewerArguments::class.java)
-                ?.notetypeFile
-                ?.getNotetypeOrNull() != null
-    }
-}
+) : Parcelable

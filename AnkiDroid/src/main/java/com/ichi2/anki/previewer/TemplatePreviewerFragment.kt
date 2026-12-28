@@ -24,6 +24,8 @@ class TemplatePreviewerFragment :
 
     override val webViewLayout: SafeWebViewLayout get() = binding.webViewLayout
 
+    private var viewerInitialized = false
+
     override val baseSnackbarBuilder: SnackbarBuilder
         get() = { anchorView = binding.showAnswer }
 
@@ -35,28 +37,40 @@ class TemplatePreviewerFragment :
         // as super.onViewCreated depends on webViewLayout, which depends on the binding
         binding = FragmentTemplatePreviewerBinding.bind(view)
 
-        // The backing NotetypeFile may be missing after process death if the OS cleared
-        // its cache dir. Bail out before the ViewModel is constructed; the constructor
-        // would otherwise throw on `getNotetype()`.
-        if (!TemplatePreviewerArguments.isUsable(requireArguments())) {
-            Timber.w("Notetype file missing on previewer open; finishing")
-            requireActivity().finish()
-            return
+        viewModel.state.collectInViewLifecycle { state ->
+            when (state) {
+                TemplatePreviewerState.Loading -> Unit
+                TemplatePreviewerState.Ready -> {
+                    if (!viewerInitialized) {
+                        viewerInitialized = true
+                        initializeViewer(view, savedInstanceState)
+                    }
+                }
+                TemplatePreviewerState.Unavailable -> {
+                    Timber.w("Notetype file missing on previewer open; finishing")
+                    requireActivity().finish()
+                }
+            }
         }
+    }
 
+    private fun initializeViewer(
+        view: View,
+        savedInstanceState: Bundle?,
+    ) {
         super.onViewCreated(view, savedInstanceState)
 
         binding.showAnswer.setOnClickListener { viewModel.toggleShowAnswer() }
         viewModel.showingAnswer.collectInViewLifecycle { showingAnswer ->
             binding.showAnswer.text =
-                if (showingAnswer) {
-                    getString(CommonString.hide_answer)
-                } else {
-                    getString(CommonString.show_answer)
-                }
+                if (showingAnswer) getString(CommonString.hide_answer) else getString(CommonString.show_answer)
         }
-
         binding.webViewContainer.setFrameStyle()
+    }
+
+    override fun onDestroyView() {
+        viewerInitialized = false
+        super.onDestroyView()
     }
 
     /**

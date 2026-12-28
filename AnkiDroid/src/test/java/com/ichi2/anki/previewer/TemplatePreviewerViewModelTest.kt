@@ -11,15 +11,20 @@ import com.ichi2.testutils.JvmTest
 import com.ichi2.testutils.common.Flaky
 import com.ichi2.testutils.common.OS
 import io.mockk.coEvery
+import io.mockk.every
 import io.mockk.spyk
+import io.mockk.verify
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import org.hamcrest.CoreMatchers.equalTo
 import org.hamcrest.MatcherAssert.assertThat
+import org.json.JSONException
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
+import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 
 @RunWith(AndroidJUnit4::class)
@@ -27,9 +32,10 @@ class TemplatePreviewerViewModelTest : JvmTest() {
     @get:Rule
     val tempDirectory = TemporaryFolder()
 
-    private fun createViewModel(arguments: TemplatePreviewerArguments): TemplatePreviewerViewModel {
+    private suspend fun createViewModel(arguments: TemplatePreviewerArguments): TemplatePreviewerViewModel {
         val savedStateHandle = SavedStateHandle(mapOf(TemplatePreviewerFragment.ARG_KEY to arguments))
         val viewModel = TemplatePreviewerViewModel(savedStateHandle)
+        viewModel.state.first { it != TemplatePreviewerState.Loading }
         return spyk(viewModel).apply {
             // the default implementation requires the Collection media directory,
             // which needs a Robolectric setup with CollectionStorageMode.IN_MEMORY_WITH_MEDIA or ON_DISK
@@ -63,7 +69,7 @@ class TemplatePreviewerViewModelTest : JvmTest() {
                 ),
         ) {
             onPageFinished(false)
-            assertThat(this.cardsWithEmptyFronts!!.await()[0], equalTo(false))
+            assertThat(this.cardsWithEmptyFronts.await()[0], equalTo(false))
             assertThat(this.cardsWithEmptyFronts.await()[1], equalTo(true))
         }
 
@@ -92,7 +98,7 @@ class TemplatePreviewerViewModelTest : JvmTest() {
                 )
             createViewModel(arguments).run {
                 assertThat(getTemplateNames(), equalTo(cardNames(1, 2)))
-                assertThat(cardsWithEmptyFronts!!.await(), equalTo(listOf(false, true)))
+                assertThat(cardsWithEmptyFronts.await(), equalTo(listOf(false, true)))
             }
         }
 
@@ -113,7 +119,7 @@ class TemplatePreviewerViewModelTest : JvmTest() {
             createViewModel(arguments).run {
                 assertThat(getTemplateNames(), equalTo(cardNames(1, 2)))
                 assertThat(getCurrentTabIndex(), equalTo(0))
-                assertThat(cardsWithEmptyFronts!!.await(), equalTo(listOf(true, false)))
+                assertThat(cardsWithEmptyFronts.await(), equalTo(listOf(true, false)))
             }
         }
 
@@ -125,6 +131,42 @@ class TemplatePreviewerViewModelTest : JvmTest() {
                 assertThat(getCurrentTabIndex(), equalTo(0))
                 assertThat(currentCard.await().ord, equalTo(1))
             }
+        }
+
+    @Test
+    fun `missing note type makes previewer unavailable after one load`() =
+        runTest {
+            val notetypeFile = spyk(NotetypeFile(tempDirectory.root, col.notetypes.basic))
+            notetypeFile.delete()
+            val arguments =
+                TemplatePreviewerArguments(
+                    notetypeFile = notetypeFile,
+                    fields = emptyList(),
+                    tags = emptyList(),
+                )
+
+            val viewModel = createViewModel(arguments)
+
+            assertEquals(TemplatePreviewerState.Unavailable, viewModel.state.value)
+            verify(exactly = 1) { notetypeFile.getNotetypeOrNull() }
+        }
+
+    @Test
+    fun `invalid note type makes previewer unavailable`() =
+        runTest {
+            val notetypeFile = spyk(NotetypeFile(tempDirectory.root, col.notetypes.basic))
+            every { notetypeFile.getNotetypeOrNull() } throws JSONException("Invalid note type")
+            val arguments =
+                TemplatePreviewerArguments(
+                    notetypeFile = notetypeFile,
+                    fields = emptyList(),
+                    tags = emptyList(),
+                )
+
+            val viewModel = createViewModel(arguments)
+
+            assertEquals(TemplatePreviewerState.Unavailable, viewModel.state.value)
+            verify(exactly = 1) { notetypeFile.getNotetypeOrNull() }
         }
 
     @Test

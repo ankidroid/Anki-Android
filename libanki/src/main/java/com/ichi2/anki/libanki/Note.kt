@@ -114,7 +114,7 @@ class Note : Cloneable {
                 customTemplate.deepClone()
             } else {
                 val index = if (model.isStd) ord else 0
-                model.templates[index]
+                model.templates[index].deepClone()
             }
         // may differ in cloze case
         template.setOrd(card.ord)
