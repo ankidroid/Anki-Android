@@ -51,6 +51,7 @@ import com.ichi2.anki.observability.ChangeManager
 import com.ichi2.utils.FileUtil
 import com.ichi2.utils.FileUtil.internalizeUri
 import com.ichi2.utils.Permissions.arePermissionsDefinedInManifest
+import kotlinx.coroutines.runBlocking
 import net.ankiweb.rsdroid.BackendException
 import net.ankiweb.rsdroid.exceptions.BackendDeckIsFilteredException
 import net.ankiweb.rsdroid.exceptions.BackendNotFoundException
@@ -72,6 +73,7 @@ import java.io.IOException
  * * .../models/#/fields (access to field definitions of a note type)
  * * .../models/#/templates (access to card templates of a note type)
  * * .../schedule (access the study schedule)
+ * * .../undo (undo the latest collection operation via update)
  * * .../decks (access the deck list)
  * * .../decks/# (access the specified deck)
  * * .../selected_deck (access the currently selected deck)
@@ -109,6 +111,7 @@ class CardContentProvider : ContentProvider() {
         private const val MEDIA = 5000
         private const val CARDS = 6000
         private const val CARD_ID = 6001
+        private const val UNDO = 7000
         private val uriMatcher = UriMatcher(UriMatcher.NO_MATCH)
 
         /**
@@ -202,6 +205,7 @@ class CardContentProvider : ContentProvider() {
             addUri("models/*/templates/#", NOTE_TYPES_ID_TEMPLATES_ID)
             addUri("models/*/fields", NOTE_TYPES_ID_FIELDS)
             addUri("schedule/", SCHEDULE)
+            addUri("undo", UNDO)
             addUri("decks/", DECKS)
             addUri("decks/#", DECKS_ID)
             addUri("selected_deck/", DECK_SELECTED)
@@ -547,11 +551,20 @@ class CardContentProvider : ContentProvider() {
         if (!hasReadWritePermission() && shouldEnforceUpdateSecurity(uri)) {
             throwSecurityException("update", uri)
         }
-        val col = getColUnsafe()
-        Timber.d(getLogMessage("update", uri))
 
         // Find out what data the user is requesting
         val match = uriMatcher.match(uri)
+        // Bypass getColUnsafe(): undo checks the stack and applies the change in one withCol task.
+        if (match == UNDO) {
+            Timber.d(getLogMessage("update", uri))
+            require((values == null || values.size() == 0) && selection == null && selectionArgs == null) {
+                "$uri does not accept values or a selection"
+            }
+            return undoLatestOperation()
+        }
+
+        val col = getColUnsafe()
+        Timber.d(getLogMessage("update", uri))
         var updated = 0 // Number of updated entries (return value)
         when (match) {
             NOTES_V2, NOTES -> throw IllegalArgumentException("Not possible to update notes directly (only through data URI)")
@@ -810,6 +823,22 @@ class CardContentProvider : ContentProvider() {
         }
 
         return updated
+    }
+
+    private fun undoLatestOperation(): Int {
+        applicationStartup.awaitCompletion()
+        val result =
+            try {
+                runBlocking {
+                    CollectionManager.withCol {
+                        if (undoStatus().undoAvailable) undo() else null
+                    }
+                }
+            } catch (e: StorageNotConfiguredException) {
+                throw IllegalStateException("AnkiDroid storage is not configured", e)
+            } ?: return 0
+        ChangeManager.publish(result)
+        return 1
     }
 
     override fun delete(
