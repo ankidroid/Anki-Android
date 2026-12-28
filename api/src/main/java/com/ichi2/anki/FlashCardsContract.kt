@@ -189,7 +189,9 @@ public object FlashCardsContract {
      *        |        |            | ID can be used for accessing the data of a note using the URI
      *        |        |            | "content://com.ichi2.anki.flashcards/notes/<_ID>/data
      * --------------------------------------------------------------------------------------------------------------------
-     * long   | GUID   | read-only  | See more at https://github.com/ankidroid/Anki-Android/wiki/Database-Structure
+     * String | GUID   | read-only  | Can be set on insert: must be non-blank and unused (random if missing). Leave it out when
+     *        |        |            | inserting a copy of a queried note.
+     *        |        |            | See more at https://github.com/ankidroid/Anki-Android/wiki/Database-Structure
      * --------------------------------------------------------------------------------------------------------------------
      * long   | MID    | read-only  | This is the ID of the note type that is used for rendering the cards. This ID can be used for
      *        |        |            | accessing the data of the note type using the URI
