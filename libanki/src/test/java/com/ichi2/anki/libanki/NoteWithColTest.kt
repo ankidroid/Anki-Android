@@ -14,4 +14,15 @@ class NoteWithColTest : InMemoryAnkiTest() {
         val note = col.newNote()
         assertThat(note.notetype.name, equalTo("Basic"))
     }
+
+    @Test
+    fun ephemeralCardDoesNotModifyTemplateOrdinal() {
+        val note = col.newNote()
+        val template = note.notetype.templates[0]
+        template.setOrd(42)
+
+        note.ephemeralCard(col, ord = 0)
+
+        assertThat(template.ord, equalTo(42))
+    }
 }

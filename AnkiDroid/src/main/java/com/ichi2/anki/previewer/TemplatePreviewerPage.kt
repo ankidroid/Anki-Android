@@ -16,6 +16,7 @@ import com.ichi2.anki.databinding.FragmentTemplatePreviewerContainerBinding
 import com.ichi2.anki.previewer.TemplatePreviewerFragment.Companion.ARG_KEY
 import com.ichi2.anki.utils.ext.doOnTabSelected
 import dev.androidbroadcast.vbpd.viewBinding
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import timber.log.Timber
 
@@ -48,10 +49,13 @@ class TemplatePreviewerPage : Fragment(R.layout.fragment_template_previewer_cont
         val viewModel = fragment.viewModel
 
         lifecycleScope.launch {
-            val cardsWithEmptyFronts = viewModel.cardsWithEmptyFronts?.await()
+            val state = viewModel.state.first { it != TemplatePreviewerState.Loading }
+            if (state == TemplatePreviewerState.Unavailable) return@launch
+
+            val cardsWithEmptyFronts = viewModel.cardsWithEmptyFronts.await()
             for ((index, templateName) in viewModel.getTemplateNames().withIndex()) {
                 val tabTitle =
-                    if (cardsWithEmptyFronts?.get(index) == true) {
+                    if (cardsWithEmptyFronts[index]) {
                         getString(CommonString.card_previewer_empty_front_indicator, templateName)
                     } else {
                         templateName
