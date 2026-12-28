@@ -109,6 +109,10 @@
     <string name="card_template_editor_insert_field" maxLength="28">Insert field</string>
     <string name="card_template_editor_select_field">Select field</string>
     <string name="card_template_editor_cant_delete">At least one card type is required</string>
+    <string name="card_template_editor_search_match_count" comment="Shown while searching a card template: the position of the selected match among the matches. e.g. '2 of 10'">%1$d of %2$d</string>
+    <string name="card_template_editor_search_no_results" comment="Shown while searching a card template when nothing matches">No results</string>
+    <string name="card_template_editor_search_previous" comment="Button which selects the previous match while searching a card template">Previous match</string>
+    <string name="card_template_editor_search_next" comment="Button which selects the next match while searching a card template">Next match</string>
     <plurals name="card_template_editor_confirm_add">
         <item quantity="one">This will create %1$d card. Proceed?</item>
         <item quantity="other">This will create %1$d cards. Proceed?</item>

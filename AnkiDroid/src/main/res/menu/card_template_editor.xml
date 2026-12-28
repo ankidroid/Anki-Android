@@ -16,6 +16,13 @@
         android:title="@string/card_editor_preview_card"
         ankidroid:showAsAction="ifRoom"
         android:visible="true"/>
+    <!-- Title is set in code -->
+    <item
+        android:id="@+id/action_search"
+        android:icon="@drawable/ic_search_white"
+        tools:title="Search"
+        ankidroid:actionLayout="@layout/view_template_search_bar"
+        ankidroid:showAsAction="ifRoom|collapseActionView"/>
     <item
         android:id="@+id/action_add"
         android:title="@string/add_card_type"
