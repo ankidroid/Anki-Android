@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Build the Android scheduler for the requested ABIs or its macOS JNI test equivalent."""
 
+from __future__ import annotations
+
 import argparse
 import hashlib
 import os
@@ -165,6 +167,9 @@ def compile_jni(src: Path, ndk: Path | None, abi: str | None = None) -> Path:
         STRINGS_JSON=str(src / "anki/out/strings.json"),
         CARGO_INCREMENTAL="0",
     )
+    # Android Studio launched from Finder may not inherit the shell's rustup PATH.
+    cargo_home = Path(os.environ.get("CARGO_HOME", Path.home() / ".cargo"))
+    env["PATH"] = os.pathsep.join([*os.get_exec_path(), str(cargo_home / "bin")])
     cargo = ["cargo", "build", "--locked", "-j", "4", "-p", "rsdroid"]
     if ndk:
         host = {

@@ -37,7 +37,9 @@ The Android entry points are [Scheduler.kt](../../libanki/src/main/java/com/ichi
 
 ## Build the app
 
-Gradle's native library merge calls `:AnkiDroid:buildRwkvBackend`. A regular build on this branch needs Git, tar, JDK 21, Python 3.10+, rustup, SDK platform 37.1, build tools 37, and NDK 29.0.14206865. The staged Rust toolchain file requests Rust 1.99.0 with the selected targets. You can install them in advance for an offline build. The following commands were tested on Apple Silicon with Python 3.12.
+Gradle's native library merge calls `:AnkiDroid:buildRwkvBackend`. A regular build on this branch needs Git, tar, JDK 21, Python 3.9+, rustup, SDK platform 37.1, Build Tools 36.0.0, and NDK 29.0.14206865. The staged Rust toolchain file requests Rust 1.99.0 with the selected targets. You can install them in advance for an offline build. The following commands were tested on Apple Silicon with Python 3.12.
+
+On macOS, the Python 3.9 supplied with Xcode is sufficient. The build looks for Cargo on `PATH` first, then in `$CARGO_HOME/bin` (by default `~/.cargo/bin`). If Android Studio still cannot find your tools, launch it from a terminal where `python3 --version` and `cargo --version` work.
 
 ```sh
 rustup target add --toolchain 1.99.0 aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android
