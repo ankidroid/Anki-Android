@@ -7,7 +7,6 @@ import android.util.AttributeSet
 import androidx.fragment.app.DialogFragment
 import com.ichi2.anki.R
 import com.ichi2.anki.cardviewer.GestureProcessor
-import com.ichi2.anki.common.annotations.NeedsTest
 import com.ichi2.anki.dialogs.CardSideSelectionDialog
 import com.ichi2.anki.preferences.allPreferences
 import com.ichi2.anki.reviewer.Binding
@@ -78,7 +77,6 @@ open class ReviewerControlPreference : ControlPreference {
         return getPreferencesAssignedTo(reviewerBinding).firstOrNull()
     }
 
-    @NeedsTest("Ensure correct preferences are returned for side-specific binding")
     private fun getPreferencesAssignedTo(binding: ReviewerBinding): List<ReviewerControlPreference> =
         getRelatedPreferences().filter { preference -> binding in preference.getMappableBindings() }
 
@@ -127,7 +125,6 @@ open class ReviewerControlPreference : ControlPreference {
         value = bindings.toPreferenceString()
     }
 
-    @NeedsTest("Check dup removal, including partial side overlap: e.g. QUESTION & BOTH")
     private fun removeDuplicateBindings(binding: ReviewerBinding) {
         val bindings = ReviewerBinding.fromPreferenceString(value).toMutableList()
         bindings.removeAll { it == binding } // Uses overridden .equals() to detect overlaps
