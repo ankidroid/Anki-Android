@@ -11,7 +11,6 @@ import android.widget.TextView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.ichi2.anki.CollectionManager.TR
 import com.ichi2.anki.R
-import com.ichi2.anki.common.annotations.NeedsTest
 import com.ichi2.anki.common.destinations.DeckOptionsEntry
 import com.ichi2.anki.databinding.DialogDeckOptionsSelectionBinding
 import com.ichi2.anki.ui.windows.reviewer.ReviewerFragment
@@ -28,7 +27,7 @@ import com.ichi2.anki.common.android.R as CommonR
  * @see ReviewerFragment
  * @see ReviewerViewModel.emitDeckOptionsDestination
  */
-@NeedsTest("verify null deck names => null entry")
+
 fun Context.showDeckOptionsSelectionDialog(
     options: List<DeckOptionsEntry>,
     onDeckSelected: (DeckOptionsEntry) -> Unit,
