@@ -14,7 +14,7 @@ Alternately, you may run the actions on your fork of `Anki-Android`.
 | **Job**                                                                                                    | **Command**                                                          | **Comments**                                                                                                                                             |
 |------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [Lint (Kotlin)](https://github.com/ankidroid/Anki-Android/blob/main/.github/workflows/lint.yml)            | `./gradlew lintAll ktLintCheck lint-rules:test --daemon`             | Android lint rules, formatting and tests for lint rules                                                                                                  |
-| [Lint (JavaScript)](https://github.com/ankidroid/Anki-Android/blob/main/.github/workflows/lint.yml)        | See script                                                           | Prettier, lint & code formatting                                                                                                                         |
+| [Lint (JavaScript)](https://github.com/ankidroid/Anki-Android/blob/main/.github/workflows/lint.yml)        | See script                                                           | Prettier, lint, code formatting & workflow script tests                                                                                                  |
 | [Build Logic](https://github.com/ankidroid/Anki-Android/blob/main/.github/workflows/lint.yml)              | `./gradlew -p buildSrc test` and `tools/validate-version-code.sh`    | Version-code bump checks                                                                                                                                 |
 | [Unit Tests](https://github.com/ankidroid/Anki-Android/blob/main/.github/workflows/tests_unit.yml)         | `./gradlew :AnkiDroid:jacocoCiUnitTestReports --daemon`               | Unit tests for the Android Project                                                                                                                       |
 | [Emulator Tests](https://github.com/ankidroid/Anki-Android/blob/main/.github/workflows/tests_emulator.yml) | `TEST_RELEASE_BUILD=true ./gradlew jacocoAndroidTestReport --daemon` | Emulator tests for the Android Project.<br/>CI runs `bash .github/disable_art_metrics.sh` and `adb shell settings put global hide_error_dialogs 1` first.<br/>Then runs `ReleaseSmokeTest` from `:baselineprofile` with `TEST_RELEASE_BUILD=false` |
@@ -33,6 +33,13 @@ GitHub can leave jobs running after their merge group has been removed.
 
 `cancel_merge_queue_runs.yml` is triggered when a temporary merge queue branch is deleted.
 The workflow cancels unfinished runs for unmerged groups.
+
+### Screenshot baseline retry
+
+Without a baseline for a commit, `Screenshots: Compare` fails on every PR based on it.
+
+`screenshot_store_retry.yml` re-runs a failed baseline on `main` or `dependency-updates`,
+up to three attempts in total.
 
 ### Automatic publish
 

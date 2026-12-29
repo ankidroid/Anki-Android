@@ -113,6 +113,9 @@ jobs:
           prettier_options: --check AnkiDroid/**/*.js .github/check_alpha_release.js
           dry: True
 
+      - name: Test workflow scripts
+        run: node --test .github/*.test.js
+
       - name: Install Localization
         run: cd tools/localization && yarn
 

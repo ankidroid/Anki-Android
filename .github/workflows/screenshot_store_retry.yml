@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: "🛠️ Screenshots: Retry Baseline"
+
+# Without a baseline for a commit, 'Screenshots: Compare' fails on every pull request based on it.
+# Baselines mostly fail while downloading dependencies (Maven Central 429), which a later run survives.
+on:
+  workflow_run:
+    workflows:
+      - "🛠️ Screenshots: Store Baseline"
+    types:
+      - completed
+
+permissions: {}
+
+jobs:
+  retry:
+    # Pull request runs only test the workflow. A cancelled run was stopped on purpose.
+    if: >-
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: write # to re-run the baseline
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_ID: ${{ github.event.workflow_run.id }}
+      # Keep in sync with MAX_BASELINE_ATTEMPTS in wait_for_screenshot_baseline.js
+      MAX_ATTEMPTS: 3
+    steps:
+      # SECURITY: never check out code here.
+      - name: Re-run the failed baseline
+        run: |
+          attempt="$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID" --jq .run_attempt)"
+          if [ "$attempt" -ge "$MAX_ATTEMPTS" ]; then
+            echo "::warning::Screenshot baseline failed $attempt times. Re-run it by hand."
+            exit 0
+          fi
+          # Give a rate limit time to clear.
+          sleep 300
+          gh run rerun "$RUN_ID" --failed
