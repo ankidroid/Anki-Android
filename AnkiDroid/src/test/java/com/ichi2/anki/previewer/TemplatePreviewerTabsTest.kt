@@ -50,6 +50,14 @@ class TemplatePreviewerTabsTest : RobolectricTest() {
         tabs.assertSelectedTabIsVisible(6)
     }
 
+    @Test
+    @Config(qualifiers = TABLET)
+    fun `side preview opens on the edited cloze`() {
+        val note = addClozeNote("{{c1::a}} {{c2::b}} {{c3::c}}")
+        val tabs = openSidePreview(note.cards(col).single { it.ord == 2 }.id, tabCount = 3)
+        tabs.assertSelectedTabIsVisible(2)
+    }
+
     private fun openSidePreview(
         cardId: CardId,
         tabCount: Int,
