@@ -238,14 +238,6 @@ class Toolbar : FrameLayout {
         customButtons.add(button)
         button.setOnClickListener { block.invoke() }
 
-        // Hack - items are truncated from the scrollview
-        val v = findViewById<View>(R.id.toolbar_layout)
-        val expectedWidth = getVisibleItemCount(toolbar) * 48.dp.toPx(context)
-        val width = screenWidth
-        val p = LayoutParams(v.layoutParams)
-        p.gravity =
-            Gravity.CENTER_VERTICAL or if (expectedWidth > width) Gravity.START else Gravity.CENTER_HORIZONTAL
-        v.layoutParams = p
         return button
     }
 
