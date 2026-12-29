@@ -35,6 +35,7 @@ import com.ichi2.anki.startup.ensureStorageIsReady
 import com.ichi2.anki.ui.ResizablePaneManager
 import com.ichi2.anki.utils.bottomCornerClearance
 import com.ichi2.anki.utils.ext.doOnTabSelected
+import com.ichi2.anki.utils.ext.selectTabAndScroll
 import com.ichi2.themes.Themes
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -381,7 +382,7 @@ class NoteEditorActivity :
         val safeTabIndex = currentTabIndex.coerceIn(0, maxOf(0, templateNames.size - 1))
 
         if (templateNames.isNotEmpty()) {
-            tabLayout.selectTab(tabLayout.getTabAt(safeTabIndex))
+            tabLayout.selectTabAndScroll(safeTabIndex)
             // Update ViewModel if index was adjusted
             if (safeTabIndex != currentTabIndex) {
                 viewModel.onTabSelected(safeTabIndex)

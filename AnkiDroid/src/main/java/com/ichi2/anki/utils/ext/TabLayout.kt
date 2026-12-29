@@ -3,6 +3,7 @@
 
 package com.ichi2.anki.utils.ext
 
+import androidx.core.view.doOnLayout
 import com.google.android.material.tabs.TabLayout
 
 /**
@@ -18,3 +19,8 @@ inline fun TabLayout.doOnTabSelected(crossinline action: (tab: TabLayout.Tab) ->
 
         override fun onTabReselected(tab: TabLayout.Tab) {}
     }.also { addOnTabSelectedListener(it) }
+
+fun TabLayout.selectTabAndScroll(position: Int) {
+    selectTab(getTabAt(position))
+    doOnLayout { setScrollPosition(selectedTabPosition, 0f, true) }
+}
