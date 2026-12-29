@@ -15,6 +15,7 @@ import com.ichi2.anki.R
 import com.ichi2.anki.databinding.FragmentTemplatePreviewerContainerBinding
 import com.ichi2.anki.previewer.TemplatePreviewerFragment.Companion.ARG_KEY
 import com.ichi2.anki.utils.ext.doOnTabSelected
+import com.ichi2.anki.utils.ext.selectTabAndScroll
 import dev.androidbroadcast.vbpd.viewBinding
 import kotlinx.coroutines.launch
 import timber.log.Timber
@@ -59,7 +60,7 @@ class TemplatePreviewerPage : Fragment(R.layout.fragment_template_previewer_cont
                 val newTab = binding.tabLayout.newTab().setText(tabTitle)
                 binding.tabLayout.addTab(newTab)
             }
-            binding.tabLayout.selectTab(binding.tabLayout.getTabAt(viewModel.getCurrentTabIndex()))
+            binding.tabLayout.selectTabAndScroll(viewModel.getCurrentTabIndex())
             binding.tabLayout.doOnTabSelected { tab ->
                 Timber.v("Selected tab %d", tab.position)
                 viewModel.onTabSelected(tab.position)

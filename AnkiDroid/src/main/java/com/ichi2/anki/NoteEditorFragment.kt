@@ -1733,12 +1733,8 @@ class NoteEditorFragment :
             if (editorNote!!.notetype.isCloze) {
                 val tempNote = withCol { Note.fromNotetypeId(this@withCol, editorNote!!.notetype.id) }
                 tempNote.fields = fields // makes possible to get the cloze numbers from the fields
-                val clozeNumbers = withCol { clozeNumbersInNote(tempNote) }
-                if (clozeNumbers.isNotEmpty()) {
-                    clozeNumbers.first() - 1
-                } else {
-                    0
-                }
+                val clozeOrds = withCol { clozeNumbersInNote(tempNote) }.map { it - 1 }
+                currentEditedCard?.ord?.takeIf { it in clozeOrds } ?: clozeOrds.firstOrNull() ?: 0
             } else {
                 currentEditedCard?.ord ?: 0
             }
