@@ -14,7 +14,6 @@ import com.ichi2.anki.DeckPicker
 import com.ichi2.anki.IntentHandler
 import com.ichi2.anki.common.analytics.Analytics
 import com.ichi2.anki.common.utils.android.HandlerUtils.getDefaultLooper
-import com.ichi2.anki.dialogs.DialogHandler.Companion.storeMessage
 import com.ichi2.anki.dialogs.DialogHandlerMessage.WhichDialogHandler
 import com.ichi2.anki.showError
 import com.ichi2.utils.ImportUtils
@@ -97,7 +96,7 @@ class DialogHandler(
  *
  * Restoration + handling is performed in [AnkiActivity.onResume].
  * It is assumed that the [DeckPicker] will be the inheritor of AnkiActivity at this time.
- * As this is provided as the intent from [AnkiActivity.showExportReadyNotification]
+ * As this is provided as the intent from 'AnkiActivity.showExportReadyNotification'
  */
 abstract class DialogHandlerMessage protected constructor(
     val which: WhichDialogHandler,
