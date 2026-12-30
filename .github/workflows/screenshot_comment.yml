@@ -138,7 +138,7 @@ jobs:
           } >> "$GITHUB_OUTPUT"
       # Run unconditionally so we can clear a stale comment when regressions are fixed.
       - name: Find Comment
-        uses: peter-evans/find-comment@b30e6a3c0ed37e7c023ccd3f1db5c6c0b0c23aad # v4.0.0
+        uses: peter-evans/find-comment@7bb51b3866e660a7eb06e08a0cf7d91463c82b67 # v4.0.1
         id: fc
         with:
           issue-number: ${{ steps.get-pull-request-number.outputs.pull_request_number }}
