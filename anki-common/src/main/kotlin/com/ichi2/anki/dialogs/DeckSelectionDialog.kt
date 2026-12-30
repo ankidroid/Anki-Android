@@ -396,10 +396,11 @@ class DeckSelectionDialog : AnalyticsDialogFragment() {
         init {
             launchCatchingTask {
                 decksRoot = withCol { Pair(sched.deckDueTree(), isEmpty) }.first
+                val nodesById = decksRoot.associateBy { it.did }
                 val allDecksSet =
                     deckIds
                         .filter { it != ALL_DECKS_ID }
-                        .mapNotNull { decksRoot.find(it) }
+                        .mapNotNull { nodesById[it] }
                         .toSet()
                 if (ALL_DECKS_ID in deckIds) {
                     val newDeckNode =
