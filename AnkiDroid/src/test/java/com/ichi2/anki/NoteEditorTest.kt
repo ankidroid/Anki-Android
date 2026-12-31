@@ -350,8 +350,7 @@ class NoteEditorTest : RobolectricTest() {
     fun copyNoteCopiesDeckId() {
         val currentDid = addDeck("Basic::Test")
         col.config.set(CURRENT_DECK, currentDid)
-        val n = super.addBasicNote("Test", "Note")
-        n.notetype.did = currentDid
+        val n = super.addBasicNote("Test", "Note").updateCards { did = currentDid }
         val editor = getNoteEditorEditingExistingBasicNote(n, REVIEWER)
         col.config.set(CURRENT_DECK, Consts.DEFAULT_DECK_ID) // Change DID if going through default path
         val copyNoteBundle = getCopyNoteIntent(editor)
