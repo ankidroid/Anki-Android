@@ -175,6 +175,54 @@ class AutoAdvanceTest {
         }
 
     @Test
+    fun `calling onShowQuestion twice cancels the previous Question job`() =
+        testScope.runTest {
+            autoAdvance = createAutoAdvance()
+            autoAdvance.isEnabled = true
+            testScheduler.advanceUntilIdle()
+
+            // Start question timer (5s)
+            autoAdvance.onShowQuestion()
+            advanceTimeBy(2.seconds)
+
+            // Restart question timer before it fires
+            autoAdvance.onShowQuestion()
+
+            // Advance past when the FIRST timer would have fired (5s total).
+            // The first timer must NOT fire because it was cancelled.
+            advanceTimeBy(4.seconds) // total 6s
+            coVerify(exactly = 0) { listener.onAutoAdvanceAction(QuestionAction.SHOW_ANSWER) }
+
+            // The second timer (started at t=2s, 5s duration) fires at t=7s
+            advanceTimeBy(2.seconds) // total 8s
+            coVerify(exactly = 1) { listener.onAutoAdvanceAction(QuestionAction.SHOW_ANSWER) }
+        }
+
+    @Test
+    fun `calling onShowAnswer twice cancels the previous Answer job`() =
+        testScope.runTest {
+            autoAdvance = createAutoAdvance()
+            autoAdvance.isEnabled = true
+            testScheduler.advanceUntilIdle()
+
+            // Start answer timer (5s)
+            autoAdvance.onShowAnswer()
+            advanceTimeBy(2.seconds)
+
+            // Restart answer timer before it fires
+            autoAdvance.onShowAnswer()
+
+            // Advance past when the FIRST timer would have fired (5s total).
+            // The first timer must NOT fire because it was cancelled.
+            advanceTimeBy(4.seconds) // total 6s
+            coVerify(exactly = 0) { listener.onAutoAdvanceAction(AnswerAction.ANSWER_GOOD) }
+
+            // The second timer (started at t=2s, 5s duration) fires at t=7s
+            advanceTimeBy(2.seconds) // total 8s
+            coVerify(exactly = 1) { listener.onAutoAdvanceAction(AnswerAction.ANSWER_GOOD) }
+        }
+
+    @Test
     fun `switching from Question to Answer cancels Question job`() =
         testScope.runTest {
             autoAdvance = createAutoAdvance()

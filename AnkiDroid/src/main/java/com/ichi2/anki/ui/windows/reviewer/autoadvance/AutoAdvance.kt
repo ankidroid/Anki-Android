@@ -72,7 +72,10 @@ class AutoAdvance(
     }
 
     suspend fun onShowQuestion() {
-        answerActionJob?.cancel()
+        // Cancel any previously scheduled job for the same side so that restarting
+        // the timer (e.g. when the media group completed listener fires more than once)
+        // never leaves an old timer running that would trigger the action early.
+        cancelQuestionAndAnswerActionJobs()
         if (!durationToShowQuestionFor().isPositive() || !isEnabled) return
 
         questionActionJob =
@@ -83,7 +86,10 @@ class AutoAdvance(
     }
 
     suspend fun onShowAnswer() {
-        questionActionJob?.cancel()
+        // Cancel any previously scheduled job for the same side so that restarting
+        // the timer (e.g. when the media group completed listener fires more than once)
+        // never leaves an old timer running that would trigger the action early.
+        cancelQuestionAndAnswerActionJobs()
         if (!durationToShowAnswerFor().isPositive() || !isEnabled) return
 
         answerActionJob =
