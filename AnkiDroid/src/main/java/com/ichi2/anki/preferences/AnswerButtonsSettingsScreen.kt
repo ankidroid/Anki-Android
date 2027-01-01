@@ -38,7 +38,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.painterResource
@@ -178,7 +177,9 @@ fun AnswerButtonsSettingsScreen(
 
 /**
  * Lets users try the answer area with the current settings.
- * Reserves space for the largest answer area so the settings below stay in place as the size changes.
+ *
+ * The preview sizes itself to the current answer area instead of reserving space for the largest
+ * possible size, so the settings controls below remain reachable in short windows.
  */
 @Composable
 private fun AnswerAreaPreview(state: AnswerButtonsSettingsState) {
@@ -199,28 +200,14 @@ private fun AnswerAreaPreview(state: AnswerButtonsSettingsState) {
         contentAlignment = Alignment.Center,
     ) {
         AnswerArea(
-            isAnswerShown = true,
-            nextTimes = previewNextTimes,
-            onRatingClicked = {},
-            onShowAnswerClicked = {},
-            buttonsHeightPercentage = MAX_BUTTON_SIZE,
-            modifier = Modifier.clearAndSetSemantics {}.measureOnly(),
+            isAnswerShown = isAnswerShown,
+            nextTimes = if (state.showNextTimes == true) previewNextTimes else null,
+            onRatingClicked = { isAnswerShown = false },
+            onShowAnswerClicked = { isAnswerShown = true },
+            showHardAndEasyButtons = !state.hideHardAndEasyButtons,
+            buttonsHeightPercentage = state.buttonSize,
+            useThemeColors = state.useThemeColors,
         )
-        AnimatedVisibility(
-            visible = state.showAnswerButtons,
-            enter = enterTransition,
-            exit = exitTransition,
-        ) {
-            AnswerArea(
-                isAnswerShown = isAnswerShown,
-                nextTimes = if (state.showNextTimes == true) previewNextTimes else null,
-                onRatingClicked = { isAnswerShown = false },
-                onShowAnswerClicked = { isAnswerShown = true },
-                showHardAndEasyButtons = !state.hideHardAndEasyButtons,
-                buttonsHeightPercentage = state.buttonSize,
-                useThemeColors = state.useThemeColors,
-            )
-        }
         AnimatedVisibility(
             visible = !state.showAnswerButtons,
             enter = enterTransition,
@@ -238,12 +225,6 @@ private fun AnswerAreaPreview(state: AnswerButtonsSettingsState) {
         }
     }
 }
-
-private fun Modifier.measureOnly(): Modifier =
-    layout { measurable, constraints ->
-        val placeable = measurable.measure(constraints)
-        layout(placeable.width, placeable.height) {}
-    }
 
 /** An [item] with a switch as widget */
 private fun GroupedListScope.switchItem(
