@@ -3,19 +3,26 @@
 package com.ichi2.anki.browser
 
 import android.content.Intent
+import android.os.SystemClock
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
+import androidx.appcompat.widget.ActionMenuView
+import androidx.core.view.children
 import androidx.core.view.isVisible
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.cash.turbine.test
 import com.google.android.material.chip.Chip
+import com.google.android.material.search.SearchBar
 import com.ichi2.anki.CardBrowser
 import com.ichi2.anki.Flag
 import com.ichi2.anki.R
 import com.ichi2.anki.RobolectricTest
+import com.ichi2.anki.RobolectricTest.Companion.advanceRobolectricLooper
 import com.ichi2.anki.SingleFragmentActivity
 import com.ichi2.anki.browser.search.AdvancedSearchFragment
 import com.ichi2.anki.browser.search.CardState
@@ -379,6 +386,33 @@ class CardBrowserFragmentTest : RobolectricTest() {
             assertThat(activityViewModel.searchRequestFlow.value, equalTo(currentSearch))
         }
 
+    @Test
+    fun `tapping beside a search bar action does not open the search view - Issue 23268`() =
+        withCardBrowserFragment(useSearchView = true) {
+            advanceRobolectricLooper()
+            val searchBar = requireView().findViewById<SearchBar>(R.id.search_bar)
+            val actions = searchBar.children.filterIsInstance<ActionMenuView>().single()
+            val (x, y) = actions.uncoveredPoint()
+
+            searchBar.tap(actions.left + x, actions.top + y)
+
+            assertThat("search view is open", assertNotNull(searchView).isShowing, equalTo(false))
+        }
+
+    @Test
+    fun `tapping the search bar text opens the search view`() =
+        withCardBrowserFragment(useSearchView = true) {
+            advanceRobolectricLooper()
+            val searchBar = requireView().findViewById<SearchBar>(R.id.search_bar)
+            val text = searchBar.textView
+            val location = IntArray(2).also { text.getLocationInWindow(it) }
+            val barLocation = IntArray(2).also { searchBar.getLocationInWindow(it) }
+
+            searchBar.tap(location[0] - barLocation[0] + text.width / 2f, location[1] - barLocation[1] + text.height / 2f)
+
+            assertThat("search view is open", assertNotNull(searchView).isShowing, equalTo(true))
+        }
+
     private fun CardBrowserFragment.assertSearchMode(advancedSearch: Boolean) {
         assertThat("active search mode", searchViewModel.advancedSearchFlow.value, equalTo(advancedSearch))
         val basic = requireChildFragment<StandardSearchFragment>(StandardSearchFragment.TAG)
@@ -434,6 +468,32 @@ class CardBrowserFragmentTest : RobolectricTest() {
 
 private val CardBrowserFragment.sortChipDescription: String?
     get() = requireView().findViewById<Chip>(R.id.sort_chip).contentDescription?.toString()
+
+/** Returns a point in this view which none of its visible children cover. */
+private fun ViewGroup.uncoveredPoint(): Pair<Float, Float> {
+    for (y in 0 until height) {
+        for (x in 0 until width) {
+            val covered = children.any { it.isVisible && x in it.left until it.right && y in it.top until it.bottom }
+            if (!covered) return x.toFloat() to y.toFloat()
+        }
+    }
+    throw AssertionError("children cover the whole view")
+}
+
+/** Taps this view at ([x], [y]), relative to its top-left corner. */
+private fun View.tap(
+    x: Float,
+    y: Float,
+) {
+    val time = SystemClock.uptimeMillis()
+    for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+        MotionEvent.obtain(time, time, action, x, y, 0).apply {
+            dispatchTouchEvent(this)
+            recycle()
+        }
+    }
+    advanceRobolectricLooper()
+}
 
 private val capitalizedFollowingWord = Regex("""\s\p{Lu}\p{Ll}""")
 
