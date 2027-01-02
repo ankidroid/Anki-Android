@@ -85,15 +85,20 @@ class BrowserMultiColumnAdapter(
                 binding.root.removeChildren { it !is CheckBox }
 
                 val layoutInflater = LayoutInflater.from(context)
+                val edgePadding = 8.dp.toPx(context)
+                val innerPadding = 4.dp.toPx(context)
 
                 // recreate the columns and the dividers
                 columnViews.replaceWith(
-                    (1..value).map { index ->
-                        ViewBrowserColumnCellBinding.inflate(layoutInflater, binding.root, true).root
+                    (0 until value).map { index ->
+                        ViewBrowserColumnCellBinding.inflate(layoutInflater, binding.root, true).root.apply {
+                            val startPadding = if (index == 0) edgePadding else innerPadding
+                            val endPadding = if (index == value - 1) edgePadding else innerPadding
+                            setPaddingRelative(startPadding, paddingTop, endPadding, paddingBottom)
+                            setupTextSize()
+                        }
                     },
                 )
-
-                columnViews.forEach { it.setupTextSize() }
             }
 
         init {
@@ -245,16 +250,8 @@ class BrowserMultiColumnAdapter(
                 )
             holder.numberOfColumns = row.cellsCount
 
-            val edgePadding = 8.dp.toPx(context)
-            val innerPadding = 4.dp.toPx(context)
-
             for (i in 0 until row.cellsCount) {
-                holder.columnViews[i].apply {
-                    text = renderColumn(i)
-                    val startPadding = if (i == 0) edgePadding else innerPadding
-                    val endPadding = if (i == row.cellsCount - 1) edgePadding else innerPadding
-                    setPaddingRelative(startPadding, paddingTop, endPadding, paddingBottom)
-                }
+                holder.columnViews[i].text = renderColumn(i)
             }
             holder.setIsSelected(isSelected)
             val rowColor =
@@ -267,6 +264,7 @@ class BrowserMultiColumnAdapter(
             holder.setColor(rowColor)
             holder.setIsDeleted(false)
         } catch (e: BackendException) {
+            holder.numberOfColumns = viewModel.activeColumns.size.coerceAtLeast(1)
             holder.columnViews.forEach { it.text = e.localizedMessage }
             // deleted rows cannot be selected
             holder.setColor(backendColorToColor(Color.UNRECOGNIZED))
